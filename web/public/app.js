@@ -81,6 +81,9 @@ const expanded = new Set();
 let toastTimer;
 let seed = {};
 let toolQuery = '';
+let guideQuery = '';
+const normalizeSearch = (value) => value.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i')
+  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 const seedReady = fetch('./snapshot.json').then((r) => r.ok ? r.json() : {}).then((data) => { seed = data; }).catch(() => {});
 const available = (key) => cached(key) ?? (seed[key] ? {data:seed[key]} : null);
 
@@ -137,8 +140,6 @@ function home() {
     'araclar/yogun-bakim': 'map ortalama arter basıncı oksijen pao2 fio2',
     'araclar/nefroloji': 'böbrek kreatinin egfr albümin protein idrar osmolalite tonisite fena fraksiyonel sodyum atılımı'
   };
-  const normalize = (value) => value.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i')
-    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   const tiles = [
     ...Object.entries(desc).map(([id, description]) => [id, labels[id][0], description, labels[id][2]]),
     ...Object.entries(clinicalTools).map(([id, tool]) => ['araclar/' + id, tool.title, tool.description, tool.path])
@@ -166,9 +167,9 @@ function home() {
   const show = (id, visible) => { links.get(id).hidden = !visible; };
   function filterTools() {
     toolQuery = $('tool-search').value;
-    const words = normalize(toolQuery).trim().split(/\s+/).filter(Boolean);
+    const words = normalizeSearch(toolQuery).trim().split(/\s+/).filter(Boolean);
     const matches = (value) => {
-      const searchable = normalize(value);
+      const searchable = normalizeSearch(value);
       return words.every(word => searchable.includes(word));
     };
     let count = 0;
@@ -541,7 +542,7 @@ function guideUpdate(update, sources, topicId) {
 function topicCard(topic, savedIds) {
   const entry = guideEntry(topic);
   const data = entry?.data;
-  return '<article class="card topic"><a href="#kilavuzlar/' + topic.id + '"><span class="status">' + esc(topic.specialty) + '</span><h2>' + esc(topic.title) +
+  return '<article class="card topic" data-guide-topic="' + topic.id + '"><a href="#kilavuzlar/' + topic.id + '"><span class="status">' + esc(topic.specialty) + '</span><h2>' + esc(topic.title) +
     '</h2><span class="status">' + (data ? data.updates.length + ' değişiklik · ' + prettyDay(data.lastUpdated) : 'İçerik bekleniyor') +
     '</span></a><button type="button" data-save="' + topic.id + '" aria-pressed="' + savedIds.has(topic.id) + '" aria-label="' + esc(topic.title + ' kaydı') +
     '">' + (savedIds.has(topic.id) ? 'Kaydedildi' : 'Kaydet') + '</button></article>';
@@ -568,12 +569,50 @@ function guides() {
     const sorted = [...topics].sort((a,b) => (guideEntry(b)?.data.lastUpdated ?? '').localeCompare(guideEntry(a)?.data.lastUpdated ?? ''));
     const visible = guideTab === 'saved' ? sorted.filter((t) => savedIds.has(t.id)) : guideTab === 'topics' ?
       [...topics].sort((a,b) => a.title.localeCompare(b.title,'tr')) : sorted;
-    const grouped = [...new Set(topics.map((t) => t.specialty))].map((specialty) =>
-      '<section class="stack"><h2>' + specialty + '</h2>' + visible.filter((t) => t.specialty === specialty).map((t) => topicCard(t,savedIds)).join('') + '</section>');
+    const groups = [...new Set(visible.map((t) => t.specialty))];
+    const grouped = groups.map((specialty) =>
+      '<section class="stack" data-guide-group><h2>' + esc(specialty) + '</h2>' + visible.filter((t) => t.specialty === specialty).map((t) => topicCard(t,savedIds)).join('') + '</section>');
+    const previousSearch = $('guide-search');
+    const selection = document.activeElement === previousSearch && previousSearch
+      ? [previousSearch.selectionStart, previousSearch.selectionEnd] : null;
     main.innerHTML = title(labels.kilavuzlar[0], 'Önceki ve güncel kılavuz önerilerini karşılaştırın.') + '<div class="stack"><div class="row spread"><div class="row">' +
       Object.entries(tabs).map(([id,label]) => button(label,'tab-' + id,guideTab === id)).join('') + '</div>' + refreshControl + '</div>' +
+      '<label class="field tool-search">Kılavuz ara<input type="search" id="guide-search" autocomplete="off" placeholder="Ör. böbrek, AKI, sepsis" value="' + esc(guideQuery) + '"></label>' +
+      '<p id="guide-count" class="status" role="status"></p><p id="guide-empty" class="card" hidden></p>' +
       '<p class="status">Kaynak: <a href="https://github.com/warfadin/medkit-data" target="_blank" rel="noopener noreferrer">warfadin/medkit-data</a></p>' +
-      (guideTab === 'specialties' ? grouped.join('') : visible.map((t) => topicCard(t,savedIds)).join('') || '<p class="card">Kaydedilmiş konu bulunamadı.</p>') + '</div>';
+      (guideTab === 'specialties' ? grouped.join('') : visible.map((t) => topicCard(t,savedIds)).join('')) + '</div>';
+    const search = $('guide-search');
+    const aliases = {aki:'ABH',ckd:'KBH',portal_hypertension:'portal HT Baveno',mash:'MASLD NASH NAFLD'};
+    const byId = new Map(visible.map((topic) => [topic.id, topic]));
+    const cards = [...main.querySelectorAll('[data-guide-topic]')].map((card) => {
+      const topic = byId.get(card.dataset.guideTopic);
+      const sources = guideEntry(topic)?.data.sources ?? [];
+      const searchable = [topic.title, topic.specialty, topic.id, topic.remoteId, aliases[topic.id],
+        ...sources.flatMap(({name, year, version}) => [name, year, version])].join(' ');
+      return {card, searchable:normalizeSearch(searchable.replace(/_/g, ' '))};
+    });
+    function filterGuides() {
+      guideQuery = search.value;
+      const words = normalizeSearch(guideQuery).trim().split(/\s+/).filter(Boolean);
+      let count = 0;
+      for (const {card, searchable} of cards) {
+        card.hidden = !words.every(word => searchable.includes(word));
+        if (!card.hidden) count++;
+      }
+      main.querySelectorAll('[data-guide-group]').forEach((group) => {
+        group.hidden = !group.querySelector('[data-guide-topic]:not([hidden])');
+      });
+      $('guide-count').textContent = count + ' konu';
+      const empty = $('guide-empty');
+      empty.hidden = count > 0;
+      empty.textContent = visible.length ? 'Eşleşen kılavuz konusu bulunamadı.' : 'Kaydedilmiş konu bulunamadı.';
+    }
+    search.oninput = filterGuides;
+    filterGuides();
+    if (selection) {
+      search.focus({preventScroll:true});
+      search.setSelectionRange(...selection);
+    }
     for (const id of Object.keys(tabs)) $('tab-' + id).onclick = () => { guideTab = id; guides(); $('tab-' + id).focus(); };
   }
   main.querySelectorAll('[data-save]').forEach((control) => {
