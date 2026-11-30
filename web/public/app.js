@@ -82,6 +82,7 @@ let toastTimer;
 let seed = {};
 let toolQuery = '';
 let guideQuery = '';
+const recommendationQueries = new Map();
 const normalizeSearch = (value) => value.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i')
   .normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 const seedReady = fetch('./snapshot.json').then((r) => r.ok ? r.json() : {}).then((data) => { seed = data; }).catch(() => {});
@@ -556,14 +557,43 @@ function guides() {
     const entry = guideEntry(selected);
     const data = entry?.data;
     const draft = data?.sources.some((source) => /draft|taslak/i.test([source.name,source.version].join(' ')));
+    const previousSearch = $('recommendation-search');
+    const selection = previousSearch && document.activeElement === previousSearch
+      ? [previousSearch.selectionStart, previousSearch.selectionEnd] : null;
     main.innerHTML = '<p><a href="#kilavuzlar">← Kılavuzlar</a></p>' + title(selected.title, selected.specialty) + '<div class="stack">' +
       '<div class="row"><button type="button" data-save="' + selected.id + '" aria-pressed="' + savedIds.has(selected.id) + '">' +
       (savedIds.has(selected.id) ? 'Kaydedildi' : 'Kaydet') + '</button>' + refreshControl + '</div><p class="status">' + dataStatus(entry) + '</p>' +
       (data ? '<p class="status">İçerik tarihi ' + prettyDay(data.lastUpdated) + '</p>' +
       (draft ? '<p class="note">Bu karşılaştırma taslak kılavuz içeriği içeriyor.</p>' : '') +
       (data.overview ? '<section class="card"><h2>Özet</h2><p>' + esc(data.overview) + '</p></section>' : '') +
-      data.updates.map((update) => guideUpdate(update,data.sources,selected.id)).join('') +
+      (data.updates.length
+        ? '<label class="field tool-search">Bu kılavuzda ara<input type="search" id="recommendation-search" autocomplete="off" value="' +
+          esc(recommendationQueries.get(selected.id)) + '"></label>' +
+          '<p id="recommendation-count" class="status" role="status"></p>' +
+          data.updates.map((update) => guideUpdate(update,data.sources,selected.id)).join('')
+        : '<p class="card">Bu konuda listelenmiş değişiklik yok.</p>') +
       (data.sources.length ? '<section class="card"><h2>Kaynaklar</h2><ul>' + data.sources.map(guideSource).join('') + '</ul></section>' : '') : '') + '</div>';
+    const search = $('recommendation-search');
+    if (search) {
+      const cards = [...main.querySelectorAll('[data-update]')].map((card) =>
+        [card, normalizeSearch(card.textContent)]);
+      const filter = () => {
+        recommendationQueries.set(selected.id, search.value);
+        const words = normalizeSearch(search.value).trim().split(/\s+/).filter(Boolean);
+        let count = 0;
+        for (const [card, searchable] of cards) {
+          card.hidden = !words.every((word) => searchable.includes(word));
+          if (!card.hidden) count++;
+        }
+        $('recommendation-count').textContent = count ? count + ' değişiklik' : 'Eşleşen değişiklik bulunamadı.';
+      };
+      search.oninput = filter;
+      filter();
+      if (selection) {
+        search.focus({preventScroll:true});
+        search.setSelectionRange(...selection);
+      }
+    }
   } else {
     const tabs = {recent:'Güncel',specialties:'Branşlar',topics:'Konular',saved:'Kaydedilenler'};
     const sorted = [...topics].sort((a,b) => (guideEntry(b)?.data.lastUpdated ?? '').localeCompare(guideEntry(a)?.data.lastUpdated ?? ''));
