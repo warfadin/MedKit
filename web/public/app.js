@@ -2,7 +2,7 @@ import { topics, hospitalURL, universityURL } from './config.js';
 import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
-import { meanArterialPressure, oxygenationRatio } from './icu.js';
+import { anionGap, meanArterialPressure, oxygenationRatio } from './icu.js';
 import { estimatedGfr, fractionalExcretionSodium, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
@@ -27,10 +27,11 @@ const clinicalTools = {
     render: () => hyponatremiaView(main)
   },
   'yogun-bakim': {
-    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı ve PaO₂/FiO₂ oranı',
+    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂ oranı ve anyon açığı',
     sections: {
       map:['MAP','map-title','Ortalama Arter Basıncı (MAP)'],
-      pf:['PaO₂/FiO₂','pf-title','PaO₂/FiO₂ Oranı','p/f p-f pf oksijen oksijenlenme']
+      pf:['PaO₂/FiO₂','pf-title','PaO₂/FiO₂ Oranı','p/f p-f pf oksijen oksijenlenme'],
+      'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz']
     },
     path: 'M2 12h5l3-7 4 14 3-7h5', render: intensiveCare
   },
@@ -411,23 +412,37 @@ function intensiveCare() {
         <p>PaO₂ ÷ (FiO₂ % ÷ 100). FiO₂ değerini kan gazı örneğinin alındığı andaki oksijen desteğine göre girin.</p>
         <p class="status"><a href="https://pubmed.ncbi.nlm.nih.gov/23370826/" target="_blank" rel="noopener noreferrer">Kaynak · Villar ve ark.</a></p>
       </section>
+      <section class="card stack" aria-labelledby="anion-gap-title">
+        <h2 id="anion-gap-title">Anyon Açığı</h2>
+        <p>Aynı örnekten ölçülen değerleri girin.</p>
+        <div class="fields">
+          <label class="field">Sodyum (mmol/L)<input id="ag-sodium" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Klorür (mmol/L)<input id="ag-chloride" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Bikarbonat (mmol/L)<input id="ag-bicarbonate" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div class="result"><span>Düzeltilmemiş anyon açığı</span><strong id="ag-value" aria-live="polite">—</strong></div>
+        <p class="status" id="ag-message" role="status"></p>
+        <p>Na⁺ − (Cl⁻ + HCO₃⁻). Sonucu laboratuvar referans aralığı ve albümin düzeyiyle birlikte değerlendirin.</p>
+        <p class="status"><a href="https://doi.org/10.1007/s00125-024-06183-8" target="_blank" rel="noopener noreferrer">ADA/EASD ve diğer dernekler · Hiperglisemik krizler konsensüsü, 2024</a></p>
+      </section>
     </div>`;
 
-  function bind(firstId, secondId, calculateValue, outputId, messageId, invalidMessage) {
-    const first = $(firstId);
-    const second = $(secondId);
+  function bind(inputIds, calculateValue, outputId, messageId, invalidMessage, unit = 'mmHg') {
+    const inputs = inputIds.map($);
     function update() {
-      const complete = first.value.trim() !== '' && second.value.trim() !== '';
-      const result = complete ? calculateValue(decimal(first.value), decimal(second.value)) : null;
-      $(outputId).textContent = result === null ? '—' : showNumber(result) + ' mmHg';
+      const complete = inputs.every(input => input.value.trim() !== '');
+      const result = complete ? calculateValue(...inputs.map(input => decimal(input.value))) : null;
+      $(outputId).textContent = result === null ? '—' : showNumber(result) + ' ' + unit;
       $(messageId).textContent = complete && result === null ? invalidMessage : '';
     }
-    first.oninput = second.oninput = update;
+    inputs.forEach(input => { input.oninput = update; });
   }
-  bind('systolic', 'diastolic', meanArterialPressure, 'map-value', 'map-message',
+  bind(['systolic', 'diastolic'], meanArterialPressure, 'map-value', 'map-message',
     'Pozitif basınç değerleri girin. Sistolik basınç diyastolik basınçtan yüksek olmalı.');
-  bind('pao2', 'fio2', oxygenationRatio, 'pf-value', 'pf-message',
+  bind(['pao2', 'fio2'], oxygenationRatio, 'pf-value', 'pf-message',
     'Pozitif bir PaO₂ ve yüzde 21 ile 100 arasında bir FiO₂ girin.');
+  bind(['ag-sodium', 'ag-chloride', 'ag-bicarbonate'], anionGap, 'ag-value', 'ag-message',
+    'Pozitif sodyum ve klorür ile sıfır veya daha büyük bikarbonat değeri girin.', 'mmol/L');
 }
 
 function calculator() {

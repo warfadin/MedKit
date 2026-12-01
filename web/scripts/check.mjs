@@ -5,7 +5,18 @@ import {parseUniversity} from '../worker/university.js';
 import {cached,refresh} from '../public/cache.js';
 import {topics} from '../public/config.js';
 import {selectGuideEntry,validGuide} from '../public/guide-content.js';
-import {meanArterialPressure,oxygenationRatio} from '../public/icu.js';
+import {anionGap,meanArterialPressure,oxygenationRatio} from '../public/icu.js';
+
+test('anion gap omits potassium and preserves zero and negative results', () => {
+  assert.equal(anionGap(140, 104, 24), 12);
+  assert.equal(anionGap(140, 104, 12), 24);
+  assert.equal(anionGap(140, 116, 24), 0);
+  assert.equal(anionGap(140, 120, 24), -4);
+  assert.equal(anionGap(140, 104, 0), 36);
+  assert.equal(anionGap(140, 104, NaN), null);
+  assert.equal(anionGap(140, 0, 24), null);
+  assert.equal(anionGap(140, 104, -1), null);
+});
 import {estimatedGfr,fractionalExcretionSodium,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
 import {assessHyponatremia} from '../public/hyponatremia.js';
 import {watchAppUpdates} from '../public/updates.js';

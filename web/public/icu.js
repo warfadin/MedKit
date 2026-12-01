@@ -1,3 +1,10 @@
+export function anionGap(sodium, chloride, bicarbonate) {
+  if (![sodium, chloride, bicarbonate].every(Number.isFinite) ||
+      sodium <= 0 || chloride <= 0 || bicarbonate < 0) return null;
+  const gap = sodium - (chloride + bicarbonate);
+  return Number.isFinite(gap) ? gap : null;
+}
+
 export function meanArterialPressure(systolic, diastolic) {
   if (!Number.isFinite(systolic) || !Number.isFinite(diastolic) || diastolic <= 0 || systolic <= diastolic) return null;
   return diastolic + (systolic - diastolic) / 3;
