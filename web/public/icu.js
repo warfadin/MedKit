@@ -15,3 +15,10 @@ export function oxygenationRatio(pao2, fio2Percent) {
   const ratio = pao2 / (fio2Percent / 100);
   return Number.isFinite(ratio) ? ratio : null;
 }
+export function albuminCorrectedAnionGap(gap, albumin, unit) {
+  if (!Number.isFinite(gap) || !Number.isFinite(albumin) || albumin <= 0) return null;
+  if (unit !== 'g/L' && unit !== 'g/dL') return null;
+  const gramsPerLiter = unit === 'g/dL' ? albumin * 10 : albumin;
+  const corrected = gap + 0.25 * (40 - gramsPerLiter);
+  return Number.isFinite(corrected) ? corrected : null;
+}

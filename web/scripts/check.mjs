@@ -5,7 +5,19 @@ import {parseUniversity} from '../worker/university.js';
 import {cached,refresh} from '../public/cache.js';
 import {topics} from '../public/config.js';
 import {selectGuideEntry,validGuide} from '../public/guide-content.js';
-import {anionGap,meanArterialPressure,oxygenationRatio} from '../public/icu.js';
+import {albuminCorrectedAnionGap,anionGap,meanArterialPressure,oxygenationRatio} from '../public/icu.js';
+
+test('albumin correction agrees across units and requires valid albumin', () => {
+  assert.equal(albuminCorrectedAnionGap(anionGap(140, 104, 24), 2, 'g/dL'), 17);
+  assert.equal(albuminCorrectedAnionGap(12, 20, 'g/L'), 17);
+  assert.equal(albuminCorrectedAnionGap(12, 4, 'g/dL'), 12);
+  assert.equal(albuminCorrectedAnionGap(12, 45, 'g/L'), 10.75);
+  assert.equal(albuminCorrectedAnionGap(0, 20, 'g/L'), 5);
+  assert.equal(albuminCorrectedAnionGap(null, 20, 'g/L'), null);
+  assert.equal(albuminCorrectedAnionGap(12, 0, 'g/dL'), null);
+  assert.equal(albuminCorrectedAnionGap(12, NaN, 'g/dL'), null);
+  assert.equal(albuminCorrectedAnionGap(12, 2, ''), null);
+});
 
 test('anion gap omits potassium and preserves zero and negative results', () => {
   assert.equal(anionGap(140, 104, 24), 12);

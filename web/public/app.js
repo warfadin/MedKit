@@ -2,7 +2,7 @@ import { topics, hospitalURL, universityURL } from './config.js';
 import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
-import { anionGap, meanArterialPressure, oxygenationRatio } from './icu.js';
+import { albuminCorrectedAnionGap, anionGap, meanArterialPressure, oxygenationRatio } from './icu.js';
 import { estimatedGfr, fractionalExcretionSodium, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
@@ -31,7 +31,7 @@ const clinicalTools = {
     sections: {
       map:['MAP','map-title','Ortalama Arter Basıncı (MAP)'],
       pf:['PaO₂/FiO₂','pf-title','PaO₂/FiO₂ Oranı','p/f p-f pf oksijen oksijenlenme'],
-      'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz']
+      'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz albumin duzeltilmis']
     },
     path: 'M2 12h5l3-7 4 14 3-7h5', render: intensiveCare
   },
@@ -419,11 +419,18 @@ function intensiveCare() {
           <label class="field">Sodyum (mmol/L)<input id="ag-sodium" inputmode="decimal" autocomplete="off"></label>
           <label class="field">Klorür (mmol/L)<input id="ag-chloride" inputmode="decimal" autocomplete="off"></label>
           <label class="field">Bikarbonat (mmol/L)<input id="ag-bicarbonate" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Albümin (isteğe bağlı)<input id="ag-albumin" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Albümin birimi<select id="ag-albumin-unit">
+            <option value="">Birim seçin</option><option value="g/dL">g/dL</option><option value="g/L">g/L</option>
+          </select></label>
         </div>
         <div class="result"><span>Düzeltilmemiş anyon açığı</span><strong id="ag-value" aria-live="polite">—</strong></div>
         <p class="status" id="ag-message" role="status"></p>
-        <p>Na⁺ − (Cl⁻ + HCO₃⁻). Sonucu laboratuvar referans aralığı ve albümin düzeyiyle birlikte değerlendirin.</p>
+        <div class="result"><span>Albümine göre düzeltilmiş anyon açığı</span><strong id="ag-corrected" aria-live="polite">—</strong></div>
+        <p class="status" id="ag-albumin-message" role="status"></p>
+        <p>Na⁺ − (Cl⁻ + HCO₃⁻). Düzeltilmiş sonuç = anyon açığı + 0,25 × (40 − albümin [g/L]). Sonucu laboratuvar referans aralığıyla birlikte değerlendirin.</p>
         <p class="status"><a href="https://doi.org/10.1007/s00125-024-06183-8" target="_blank" rel="noopener noreferrer">ADA/EASD ve diğer dernekler · Hiperglisemik krizler konsensüsü, 2024</a></p>
+        <p class="status"><a href="https://www.sfmu.org/upload/consensus/rfe%202019_acidose_metaboliqueSFMUv1-2.pdf#page=6" target="_blank" rel="noopener noreferrer">SRLF/SFMU · Metabolik asidoz, 2019 · Öneri 1.4</a></p>
       </section>
     </div>`;
 
@@ -441,8 +448,27 @@ function intensiveCare() {
     'Pozitif basınç değerleri girin. Sistolik basınç diyastolik basınçtan yüksek olmalı.');
   bind(['pao2', 'fio2'], oxygenationRatio, 'pf-value', 'pf-message',
     'Pozitif bir PaO₂ ve yüzde 21 ile 100 arasında bir FiO₂ girin.');
-  bind(['ag-sodium', 'ag-chloride', 'ag-bicarbonate'], anionGap, 'ag-value', 'ag-message',
-    'Pozitif sodyum ve klorür ile sıfır veya daha büyük bikarbonat değeri girin.', 'mmol/L');
+  const electrolytes = ['ag-sodium', 'ag-chloride', 'ag-bicarbonate'].map($);
+  const albumin = $('ag-albumin');
+  const albuminUnit = $('ag-albumin-unit');
+  function updateAnionGap() {
+    const complete = electrolytes.every(input => input.value.trim() !== '');
+    const gap = complete ? anionGap(...electrolytes.map(input => decimal(input.value))) : null;
+    const concentration = decimal(albumin.value);
+    const corrected = albuminCorrectedAnionGap(gap, concentration, albuminUnit.value);
+    $('ag-value').textContent = gap === null ? '—' : showNumber(gap) + ' mmol/L';
+    $('ag-corrected').textContent = corrected === null ? '—' : showNumber(corrected) + ' mmol/L';
+    $('ag-message').textContent = complete && gap === null
+      ? 'Pozitif sodyum ve klorür ile sıfır veya daha büyük bikarbonat değeri girin.' : '';
+    let albuminMessage = '';
+    if (albumin.value.trim()) {
+      if (!Number.isFinite(concentration) || concentration <= 0) albuminMessage = 'Pozitif bir albümin değeri girin.';
+      else if (!albuminUnit.value) albuminMessage = 'Albümin birimini seçin.';
+    }
+    $('ag-albumin-message').textContent = albuminMessage;
+  }
+  for (const input of [...electrolytes, albumin]) input.oninput = updateAnionGap;
+  albuminUnit.onchange = updateAnionGap;
 }
 
 function calculator() {
