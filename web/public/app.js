@@ -2,7 +2,7 @@ import { topics, hospitalURL, universityURL } from './config.js';
 import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
-import { albuminCorrectedAnionGap, anionGap, meanArterialPressure, oxygenationRatio } from './icu.js';
+import { albuminCorrectedAnionGap, anionGap, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
 import { estimatedGfr, fractionalExcretionSodium, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
@@ -27,11 +27,12 @@ const clinicalTools = {
     render: () => hyponatremiaView(main)
   },
   'yogun-bakim': {
-    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂ oranı ve anyon açığı',
+    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂, anyon açığı ve Winter formülü',
     sections: {
       map:['MAP','map-title','Ortalama Arter Basıncı (MAP)'],
       pf:['PaO₂/FiO₂','pf-title','PaO₂/FiO₂ Oranı','p/f p-f pf oksijen oksijenlenme'],
-      'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz albumin duzeltilmis']
+      'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz albumin duzeltilmis'],
+      winter:['Winter formülü','winter-title','Winter Formülü','paco2 metabolik asidoz solunumsal kompansasyon kan gazı']
     },
     path: 'M2 12h5l3-7 4 14 3-7h5', render: intensiveCare
   },
@@ -432,6 +433,18 @@ function intensiveCare() {
         <p class="status"><a href="https://doi.org/10.1007/s00125-024-06183-8" target="_blank" rel="noopener noreferrer">ADA/EASD ve diğer dernekler · Hiperglisemik krizler konsensüsü, 2024</a></p>
         <p class="status"><a href="https://www.sfmu.org/upload/consensus/rfe%202019_acidose_metaboliqueSFMUv1-2.pdf#page=6" target="_blank" rel="noopener noreferrer">SRLF/SFMU · Metabolik asidoz, 2019 · Öneri 1.4</a></p>
       </section>
+      <section class="card stack" aria-labelledby="winter-title">
+        <h2 id="winter-title">Winter Formülü</h2>
+        <p>Metabolik asidozda beklenen arteriyel PaCO₂ aralığını hesaplayın. Karşılaştırma için aynı arter kan gazından ölçülen PaCO₂’yi girin.</p>
+        <div class="fields">
+          <label class="field">Arteriyel HCO₃⁻ (mmol/L)<input id="winter-bicarbonate" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Ölçülen arteriyel PaCO₂ (mmHg, isteğe bağlı)<input id="winter-paco2" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div class="result"><span>Beklenen PaCO₂ aralığı</span><strong id="winter-range" aria-live="polite">—</strong></div>
+        <p class="status" id="winter-message" role="status"></p>
+        <p>Beklenen PaCO₂ = (1,5 × HCO₃⁻ + 8) ± 2 mmHg. Sonucu arteriyel pH ve klinik bağlamla birlikte değerlendirin.</p>
+        <p class="status"><a href="https://www.sfmu.org/upload/consensus/rfe%202019_acidose_metaboliqueSFMUv1-2.pdf#page=4" target="_blank" rel="noopener noreferrer">SRLF/SFMU · Metabolik asidoz, 2019 · Öneri 1.1</a></p>
+      </section>
     </div>`;
 
   function bind(inputIds, calculateValue, outputId, messageId, invalidMessage, unit = 'mmHg') {
@@ -468,7 +481,35 @@ function intensiveCare() {
     $('ag-albumin-message').textContent = albuminMessage;
   }
   for (const input of [...electrolytes, albumin]) input.oninput = updateAnionGap;
-  albuminUnit.onchange = updateAnionGap;
+  let previousAlbuminUnit = albuminUnit.value;
+  albuminUnit.onchange = () => {
+    const needsReentry = previousAlbuminUnit && albumin.value.trim();
+    if (needsReentry) albumin.value = '';
+    previousAlbuminUnit = albuminUnit.value;
+    updateAnionGap();
+    if (needsReentry) $('ag-albumin-message').textContent = 'Albümini seçtiğiniz birimle tekrar girin.';
+  };
+
+  const winterBicarbonate = $('winter-bicarbonate');
+  const winterPaco2 = $('winter-paco2');
+  const comparisons = {
+    below: 'Ölçülen PaCO₂ beklenen aralığın altında.',
+    above: 'Ölçülen PaCO₂ beklenen aralığın üstünde.',
+    within: 'Ölçülen PaCO₂ beklenen aralıkta.'
+  };
+  function updateWinter() {
+    const bicarbonate = decimal(winterBicarbonate.value);
+    const range = winterCompensation(bicarbonate);
+    $('winter-range').textContent = range ? showNumber(range.low) + '–' + showNumber(range.high) + ' mmHg' : '—';
+    let message = '';
+    if (winterBicarbonate.value.trim() && !range) message = 'Pozitif bir arteriyel HCO₃⁻ değeri girin.';
+    if (range && winterPaco2.value.trim()) {
+      const result = winterCompensation(bicarbonate, decimal(winterPaco2.value));
+      message = result ? comparisons[result.comparison] : 'Pozitif bir arteriyel PaCO₂ değeri girin.';
+    }
+    $('winter-message').textContent = message;
+  }
+  winterBicarbonate.oninput = winterPaco2.oninput = updateWinter;
 }
 
 function calculator() {

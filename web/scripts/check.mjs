@@ -5,7 +5,20 @@ import {parseUniversity} from '../worker/university.js';
 import {cached,refresh} from '../public/cache.js';
 import {topics} from '../public/config.js';
 import {selectGuideEntry,validGuide} from '../public/guide-content.js';
-import {albuminCorrectedAnionGap,anionGap,meanArterialPressure,oxygenationRatio} from '../public/icu.js';
+import {albuminCorrectedAnionGap,anionGap,meanArterialPressure,oxygenationRatio,winterCompensation} from '../public/icu.js';
+
+test('Winter formula computes the expected arterial PaCO₂ interval and compares inclusive limits', () => {
+  assert.deepEqual(winterCompensation(12), {expected:26, low:24, high:28, comparison:null});
+  assert.deepEqual(winterCompensation(12.5), {expected:26.75, low:24.75, high:28.75, comparison:null});
+  for (const [measured, comparison] of [[23.9, 'below'], [24, 'within'], [26, 'within'], [28, 'within'], [28.1, 'above']]) {
+    assert.equal(winterCompensation(12, measured).comparison, comparison);
+  }
+  for (const invalid of [0, -1, NaN, Infinity, '12']) {
+    assert.equal(winterCompensation(invalid), null);
+    assert.equal(winterCompensation(12, invalid), null);
+  }
+  assert.equal(winterCompensation(Number.MAX_VALUE), null);
+});
 
 test('albumin correction agrees across units and requires valid albumin', () => {
   assert.equal(albuminCorrectedAnionGap(anionGap(140, 104, 24), 2, 'g/dL'), 17);

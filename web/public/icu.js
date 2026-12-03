@@ -22,3 +22,19 @@ export function albuminCorrectedAnionGap(gap, albumin, unit) {
   const corrected = gap + 0.25 * (40 - gramsPerLiter);
   return Number.isFinite(corrected) ? corrected : null;
 }
+
+export function winterCompensation(bicarbonate, measuredPaco2 = null) {
+  if (!Number.isFinite(bicarbonate) || bicarbonate <= 0) return null;
+  if (measuredPaco2 !== null && (!Number.isFinite(measuredPaco2) || measuredPaco2 <= 0)) return null;
+  const expected = 1.5 * bicarbonate + 8;
+  if (!Number.isFinite(expected)) return null;
+  const low = expected - 2;
+  const high = expected + 2;
+  let comparison = null;
+  if (measuredPaco2 !== null) {
+    if (measuredPaco2 < low) comparison = 'below';
+    else if (measuredPaco2 > high) comparison = 'above';
+    else comparison = 'within';
+  }
+  return { expected, low, high, comparison };
+}
