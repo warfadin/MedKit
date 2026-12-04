@@ -1,3 +1,9 @@
+export function glucoseCorrectedSodium(sodium, glucoseMgDl) {
+  if (!Number.isFinite(sodium) || sodium <= 0 || !Number.isFinite(glucoseMgDl) || glucoseMgDl < 100) return null;
+  const corrected = sodium + 2.4 * ((glucoseMgDl - 100) / 100);
+  return Number.isFinite(corrected) ? corrected : null;
+}
+
 export function assessHyponatremia(values) {
   const { sodium, serumOsm, urineOsm, urineSodium } = values;
   const positive = [sodium, serumOsm, urineOsm];

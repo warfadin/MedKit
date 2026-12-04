@@ -43,7 +43,19 @@ test('anion gap omits potassium and preserves zero and negative results', () => 
   assert.equal(anionGap(140, 104, -1), null);
 });
 import {estimatedGfr,fractionalExcretionSodium,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
-import {assessHyponatremia} from '../public/hyponatremia.js';
+import {assessHyponatremia,glucoseCorrectedSodium} from '../public/hyponatremia.js';
+
+test('Hillier sodium correction applies only at or above the glucose reference', () => {
+  assert.equal(glucoseCorrectedSodium(128, 350), 134);
+  assert.equal(glucoseCorrectedSodium(125, 200), 127.4);
+  assert.equal(glucoseCorrectedSodium(128, 100), 128);
+  for (const value of [undefined, NaN, Infinity, 0, -1, '350']) {
+    assert.equal(glucoseCorrectedSodium(128, value), null);
+    assert.equal(glucoseCorrectedSodium(value, 350), null);
+  }
+  assert.equal(glucoseCorrectedSodium(128, 99.9), null);
+  assert.equal(assessHyponatremia({sodium:128, glucose:500}), 'need-serum-osm');
+});
 import {watchAppUpdates} from '../public/updates.js';
 
 test('FENa reproduces manual examples, mixed creatinine units and invalid inputs', () => {

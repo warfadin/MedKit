@@ -1,5 +1,7 @@
 import { decimal } from './calculator.js';
-import { assessHyponatremia } from './hyponatremia.js';
+import { assessHyponatremia, glucoseCorrectedSodium } from './hyponatremia.js';
+
+const sodiumFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
 
 const outcomes = {
   'need-sodium': ['Serum sodyumunu girin', 'Değerlendirmeye serum sodyumuyla başlayın. Semptomları laboratuvar sonuçlarını beklemeden değerlendirin.'],
@@ -40,6 +42,12 @@ export function hyponatremiaView(main) {
           ${field('hypo-urineOsm','İdrar osmolalitesi (mOsm/kg)')}
           ${field('hypo-urineSodium','Spot idrar sodyumu (mmol/L)')}
         </div>
+        <h3>Hiperglisemide düzeltilmiş sodyum</h3>
+        ${field('hypo-glucose','Aynı örnekte glukoz (mg/dL, isteğe bağlı)')}
+        <div class="result"><span>Tahmini düzeltilmiş sodyum</span><strong id="hypo-corrected" aria-live="polite">—</strong></div>
+        <p class="status" id="hypo-glucose-message" role="status"></p>
+        <p>Glukozun 100 mg/dL üzerindeki her 100 mg/dL artışı için ölçülen sodyuma 2,4 mmol/L eklenir. Tahmini sonucu tonisiteyle birlikte değerlendirin. SIADH değerlendirmesi ölçülen değerleri kullanır.</p>
+        <p class="status"><a href="https://pubmed.ncbi.nlm.nih.gov/10225241/" target="_blank" rel="noopener noreferrer">Hillier ve ark. · 1999</a></p>
         <label class="field">Klinik volüm durumu<select id="hypo-volume">
           <option value="">Bilinmiyor</option><option value="normal">Övolemik</option>
           <option value="low">Hipovolemik</option><option value="high">Hipervolemik</option>
@@ -75,6 +83,17 @@ export function hyponatremiaView(main) {
       key, get(key).value.trim() === '' ? undefined : decimal(get(key).value)
     ]));
     for (const key of clinical) values[key] = get(key).value;
+    const glucoseInput = get('glucose').value;
+    const glucose = decimal(glucoseInput);
+    const corrected = glucoseCorrectedSodium(values.sodium, glucose);
+    get('corrected').textContent = corrected === null ? '—' : sodiumFormat.format(corrected) + ' mmol/L';
+    let glucoseMessage = '';
+    if (glucoseInput.trim()) {
+      if (!Number.isFinite(glucose) || glucose <= 0) glucoseMessage = 'Pozitif bir glukoz değeri girin.';
+      else if (glucose < 100) glucoseMessage = 'Glukoz 100 mg/dL’nin altında. Hiperglisemi düzeltmesi uygulanmaz.';
+      else if (corrected === null) glucoseMessage = 'Düzeltme için geçerli bir ölçülen serum sodyumu girin.';
+    }
+    get('glucose-message').textContent = glucoseMessage;
     const result = assessHyponatremia(values);
     const [title, reason] = result ? outcomes[result] : [
       'Girdileri kontrol edin',
