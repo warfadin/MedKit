@@ -42,7 +42,20 @@ test('anion gap omits potassium and preserves zero and negative results', () => 
   assert.equal(anionGap(140, 0, 24), null);
   assert.equal(anionGap(140, 104, -1), null);
 });
-import {estimatedGfr,fractionalExcretionSodium,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+
+test('calcium creatinine clearance ratio returns a fraction from paired concentrations', () => {
+  assert.equal(calciumCreatinineClearanceRatio(12, 1.2, 6, 60), 0.01);
+  assert.equal(calciumCreatinineClearanceRatio(10, 1, 20, 100), 0.02);
+  assert.equal(calciumCreatinineClearanceRatio(10, 1, 5, 100), 0.005);
+  for (const invalid of [0, -1, NaN, Infinity, undefined, '1']) {
+    for (const index of [0, 1, 2, 3]) {
+      const concentrations = [12, 1.2, 6, 60];
+      concentrations[index] = invalid;
+      assert.equal(calciumCreatinineClearanceRatio(...concentrations), null);
+    }
+  }
+});
 import {assessHyponatremia,glucoseCorrectedSodium} from '../public/hyponatremia.js';
 
 test('Hillier sodium correction applies only at or above the glucose reference', () => {

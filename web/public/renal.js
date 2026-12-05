@@ -1,3 +1,9 @@
+export function calciumCreatinineClearanceRatio(serumCalcium, serumCreatinine, urineCalcium, urineCreatinine) {
+  if (![serumCalcium, serumCreatinine, urineCalcium, urineCreatinine].every(value => Number.isFinite(value) && value > 0)) return null;
+  const ratio = (urineCalcium / serumCalcium) * (serumCreatinine / urineCreatinine);
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : null;
+}
+
 export function fractionalExcretionSodium({ plasmaSodium, urineSodium, plasmaCreatinine, urineCreatinine, plasmaUnit, urineUnit }) {
   if (![plasmaSodium, plasmaCreatinine, urineCreatinine].every(value => Number.isFinite(value) && value > 0)
       || !Number.isFinite(urineSodium) || urineSodium < 0) return null;

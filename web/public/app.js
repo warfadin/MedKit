@@ -3,7 +3,7 @@ import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
 import { albuminCorrectedAnionGap, anionGap, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
-import { estimatedGfr, fractionalExcretionSodium, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
+import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
 
@@ -37,12 +37,13 @@ const clinicalTools = {
     path: 'M2 12h5l3-7 4 14 3-7h5', render: intensiveCare
   },
   nefroloji: {
-    title: 'Nefroloji Araçları', description: 'eGFR, FENa, idrar albümin/kreatinin oranı ve serum osmolalitesi',
+    title: 'Nefroloji Araçları', description: 'eGFR, FENa, uACR, serum osmolalitesi ve kalsiyum/kreatinin klirens oranı',
     sections: {
       egfr:['eGFR','egfr-title','Tahmini Glomerüler Filtrasyon Hızı (eGFR)','ckd-epi gfr'],
       uacr:['uACR','uacr-title','İdrar Albümin/Kreatinin Oranı (uACR)','acr albuminuri mikroalbumin'],
       fena:['FENa','fena-title','Fraksiyonel Sodyum Atılımı (FENa)','fe na'],
-      osmolalite:['Osmolalite ve tonisite','osm-title','Serum Osmolalitesi ve Tonisite','osmolarite efektif osmolalite']
+      osmolalite:['Osmolalite ve tonisite','osm-title','Serum Osmolalitesi ve Tonisite','osmolarite efektif osmolalite'],
+      cccr:['CCCR','cccr-title','Kalsiyum/Kreatinin Klirens Oranı (CCCR)','ca cr klirens feCa fhh phpt hiperkalsemi hiperparatiroidi']
     },
     path: 'M9 4C5 2 3 6 3 10s2 7 5 7c2 0 3-2 3-4V9c0-2-1-4-2-5z M15 4c4-2 6 2 6 6s-2 7-5 7c-2 0-3-2-3-4V9c0-2 1-4 2-5z M9 14v6 M15 14v6',
     render: nephrology
@@ -276,6 +277,21 @@ function nephrology() {
       <p>Tonisite = 2 × Na + glukoz. Toplam osmolalite için üre eklenir. Formülde tüm girdiler mmol/L cinsindendir.</p>
       <p class="status"><a href="https://doi.org/10.2337/dci24-0032" target="_blank" rel="noopener noreferrer">ADA/EASD ve ark. · 2024 konsensüsü</a></p>
     </section>
+    <section class="card stack" aria-labelledby="cccr-title">
+      <h2 id="cccr-title">Kalsiyum/Kreatinin Klirens Oranı (CCCR)</h2>
+      <p>PTH’ye bağlı hiperkalsemide ayırıcı tanıyı destekler. Aynı dönemde alınan serum ve 24 saatlik idrar örneğinin mg/dL cinsinden konsantrasyonlarını girin. İdrar raporunda mg/24 saat yerine mg/dL sütununu kullanın.</p>
+      <div class="fields">
+        <label class="field">Serum total kalsiyumu (mg/dL)<input id="cccr-serum-calcium" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Serum kreatinini (mg/dL)<input id="cccr-serum-creatinine" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">24 saatlik idrar kalsiyumu (mg/dL)<input id="cccr-urine-calcium" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">24 saatlik idrar kreatinini (mg/dL)<input id="cccr-urine-creatinine" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="result"><span>CCCR (birimsiz oran)</span><strong id="cccr-value" aria-live="polite">—</strong></div>
+      <p class="status" id="cccr-message" role="status"></p>
+      <p>CCCR = (idrar kalsiyumu × serum kreatinini) ÷ (serum kalsiyumu × idrar kreatinini).</p>
+      <p class="note">0,01’in altındaki sonuçlarda ailesel hipokalsiürik hiperkalsemi (FHH) düşünülür. Primer hiperparatiroidiyle örtüşme vardır. Böbrek işlev bozukluğu, D vitamini yetersizliği, gebelik ve tiyazid kullanımı yorumu sınırlar.</p>
+      <p class="status"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8789028/" target="_blank" rel="noopener noreferrer">ESE PARAT 2021 konsensüsü · 2022, Soru 1</a> · <a href="https://www.nbt.nhs.uk/sites/default/files/Diagnosis%20of%20primary%20hyperparathyroidism%20and%20familial%20benign%20hypercalcaemia%20FBH.pdf#page=4" target="_blank" rel="noopener noreferrer">Hesaplama · North Bristol NHS, sürüm 5</a></p>
+    </section>
     </div>`;
 
   const age = $('egfr-age');
@@ -301,6 +317,18 @@ function nephrology() {
   bindUrineAlbuminRatio();
   bindSerumOsmolality();
   bindFractionalSodium();
+  bindCalciumCreatinineClearanceRatio();
+}
+
+function bindCalciumCreatinineClearanceRatio() {
+  const fields = ['serum-calcium', 'serum-creatinine', 'urine-calcium', 'urine-creatinine'].map(id => $('cccr-' + id));
+  function update() {
+    const complete = fields.every(field => field.value.trim() !== '');
+    const ratio = complete ? calciumCreatinineClearanceRatio(...fields.map(field => decimal(field.value))) : null;
+    $('cccr-value').textContent = ratio === null ? '—' : showNumber(ratio);
+    $('cccr-message').textContent = complete && ratio === null ? 'Dört alan için de mg/dL cinsinden pozitif bir sayı girin.' : '';
+  }
+  fields.forEach(field => { field.oninput = update; });
 }
 
 function bindFractionalSodium() {
