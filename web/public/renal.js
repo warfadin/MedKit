@@ -1,3 +1,10 @@
+export function fractionalExcretionUrea(serumUrea, urineUrea, serumCreatinine, urineCreatinine) {
+  if (![serumUrea, serumCreatinine, urineCreatinine].every(value => Number.isFinite(value) && value > 0)
+      || !Number.isFinite(urineUrea) || urineUrea < 0) return null;
+  const percent = (urineUrea / serumUrea) * (serumCreatinine / urineCreatinine) * 100;
+  return Number.isFinite(percent) && (percent > 0 || urineUrea === 0) ? percent : null;
+}
+
 export function calciumCreatinineClearanceRatio(serumCalcium, serumCreatinine, urineCalcium, urineCreatinine) {
   if (![serumCalcium, serumCreatinine, urineCalcium, urineCreatinine].every(value => Number.isFinite(value) && value > 0)) return null;
   const ratio = (urineCalcium / serumCalcium) * (serumCreatinine / urineCreatinine);

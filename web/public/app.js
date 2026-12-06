@@ -3,7 +3,7 @@ import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
 import { albuminCorrectedAnionGap, anionGap, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
-import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
+import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
 
@@ -37,11 +37,12 @@ const clinicalTools = {
     path: 'M2 12h5l3-7 4 14 3-7h5', render: intensiveCare
   },
   nefroloji: {
-    title: 'Nefroloji Araçları', description: 'eGFR, FENa, uACR, serum osmolalitesi ve kalsiyum/kreatinin klirens oranı',
+    title: 'Nefroloji Araçları', description: 'eGFR, FENa, FEüre, uACR, serum osmolalitesi ve kalsiyum/kreatinin klirens oranı',
     sections: {
       egfr:['eGFR','egfr-title','Tahmini Glomerüler Filtrasyon Hızı (eGFR)','ckd-epi gfr'],
       uacr:['uACR','uacr-title','İdrar Albümin/Kreatinin Oranı (uACR)','acr albuminuri mikroalbumin'],
       fena:['FENa','fena-title','Fraksiyonel Sodyum Atılımı (FENa)','fe na'],
+      feure:['FEüre','feure-title','Fraksiyonel Üre Atılımı (FEüre)','fe urea fe ure feurea akut böbrek hasarı'],
       osmolalite:['Osmolalite ve tonisite','osm-title','Serum Osmolalitesi ve Tonisite','osmolarite efektif osmolalite'],
       cccr:['CCCR','cccr-title','Kalsiyum/Kreatinin Klirens Oranı (CCCR)','ca cr klirens feCa fhh phpt hiperkalsemi hiperparatiroidi']
     },
@@ -256,6 +257,21 @@ function nephrology() {
       <p class="note">FENa tek başına akut böbrek hasarının nedenini belirlemez. Diüretik kullanımı, kronik böbrek hastalığı ve sepsis yorumu etkileyebilir; düşük bir sonuç intrensek böbrek hasarını dışlamaz.</p>
       <p class="status"><a href="https://kdigo.org/wp-content/uploads/2016/10/KDIGO-AKI-Suppl-Appendices-A-F_March2012.pdf#page=67" target="_blank" rel="noopener noreferrer">KDIGO AKI · 2012 ekleri, s. 67–68</a></p>
     </section>
+    <section class="card stack" aria-labelledby="feure-title">
+      <h2 id="feure-title">Fraksiyonel Üre Atılımı (FEüre)</h2>
+      <p>Eşzamanlı serum ve spot idrar örneklerinin konsantrasyonlarını mg/dL cinsinden girin. Üre alanlarında total üre konsantrasyonunu kullanın.</p>
+      <div class="fields">
+        <label class="field">Serum üresi (mg/dL)<input id="feure-serum-urea" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">İdrar üresi (mg/dL)<input id="feure-urine-urea" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Serum kreatinini (mg/dL)<input id="feure-serum-creatinine" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">İdrar kreatinini (mg/dL)<input id="feure-urine-creatinine" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="result"><span>FEüre</span><strong id="feure-value" aria-live="polite">—</strong></div>
+      <p class="status" id="feure-message" role="status"></p>
+      <p>FEüre (%) = (idrar üresi × serum kreatinini) ÷ (serum üresi × idrar kreatinini) × 100.</p>
+      <p class="note">Akut böbrek hasarında FEüre’yi klinik değerlendirme ve diğer bulgularla birlikte yorumlayın. Tanısal performansı hasta grubuna göre değişir.</p>
+      <p class="status"><a href="https://academic.oup.com/jalm/article/6/5/1316/6272705" target="_blank" rel="noopener noreferrer">AACC · Akut böbrek hasarında laboratuvar değerlendirmesi, 2021</a></p>
+    </section>
     <section class="card stack" aria-labelledby="osm-title">
       <h2 id="osm-title">Serum Osmolalitesi ve Tonisite</h2>
       <div class="fields">
@@ -317,7 +333,20 @@ function nephrology() {
   bindUrineAlbuminRatio();
   bindSerumOsmolality();
   bindFractionalSodium();
+  bindFractionalUrea();
   bindCalciumCreatinineClearanceRatio();
+}
+
+function bindFractionalUrea() {
+  const fields = ['serum-urea', 'urine-urea', 'serum-creatinine', 'urine-creatinine'].map(id => $('feure-' + id));
+  function update() {
+    const complete = fields.every(field => field.value.trim() !== '');
+    const percent = complete ? fractionalExcretionUrea(...fields.map(field => decimal(field.value))) : null;
+    $('feure-value').textContent = percent === null ? '—' : showNumber(percent) + ' %';
+    $('feure-message').textContent = complete && percent === null
+      ? 'Pozitif serum üresi ve kreatinin değerleriyle sıfır veya pozitif idrar üresi girin.' : '';
+  }
+  fields.forEach(field => { field.oninput = update; });
 }
 
 function bindCalciumCreatinineClearanceRatio() {

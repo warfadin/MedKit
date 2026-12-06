@@ -42,7 +42,20 @@ test('anion gap omits potassium and preserves zero and negative results', () => 
   assert.equal(anionGap(140, 0, 24), null);
   assert.equal(anionGap(140, 104, -1), null);
 });
-import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+
+test('fractional urea excretion returns a percent and detects invalid denominators', () => {
+  assert.equal(fractionalExcretionUrea(80, 1200, 2, 100), 30);
+  assert.equal(fractionalExcretionUrea(80, 1400, 2, 100), 35);
+  assert.equal(fractionalExcretionUrea(80, 1200, 2.5, 100), 37.5);
+  assert.equal(fractionalExcretionUrea(80, 0, 2, 100), 0);
+  assert.equal(fractionalExcretionUrea(80, -1, 2, 100), null);
+  for (const invalid of [0, -1, NaN, Infinity, undefined, '2']) {
+    assert.equal(fractionalExcretionUrea(invalid, 1200, 2, 100), null);
+    assert.equal(fractionalExcretionUrea(80, 1200, invalid, 100), null);
+    assert.equal(fractionalExcretionUrea(80, 1200, 2, invalid), null);
+  }
+});
 
 test('calcium creatinine clearance ratio returns a fraction from paired concentrations', () => {
   assert.equal(calciumCreatinineClearanceRatio(12, 1.2, 6, 60), 0.01);
