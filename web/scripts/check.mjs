@@ -5,7 +5,20 @@ import {parseUniversity} from '../worker/university.js';
 import {cached,refresh} from '../public/cache.js';
 import {topics} from '../public/config.js';
 import {selectGuideEntry,validGuide} from '../public/guide-content.js';
-import {albuminCorrectedAnionGap,anionGap,meanArterialPressure,oxygenationRatio,winterCompensation} from '../public/icu.js';
+import {albuminCorrectedAnionGap,anionGap,indexedUrineOutput,meanArterialPressure,oxygenationRatio,winterCompensation} from '../public/icu.js';
+
+test('indexed urine output handles timed collections, zero volume and invalid inputs', () => {
+  assert.equal(indexedUrineOutput(210, 70, 6), 0.5);
+  assert.equal(indexedUrineOutput(168, 70, 6), 0.4);
+  assert.equal(indexedUrineOutput(75, 60, 2.5), 0.5);
+  assert.equal(indexedUrineOutput(0, 70, 6), 0);
+  assert.equal(indexedUrineOutput(-1, 70, 6), null);
+  for (const invalid of [0, -1, NaN, Infinity, undefined, '6']) {
+    assert.equal(indexedUrineOutput(210, invalid, 6), null);
+    assert.equal(indexedUrineOutput(210, 70, invalid), null);
+  }
+  assert.equal(indexedUrineOutput(Infinity, 70, 6), null);
+});
 
 test('Winter formula computes the expected arterial PaCO₂ interval and compares inclusive limits', () => {
   assert.deepEqual(winterCompensation(12), {expected:26, low:24, high:28, comparison:null});

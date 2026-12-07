@@ -2,7 +2,7 @@ import { topics, hospitalURL, universityURL } from './config.js';
 import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
-import { albuminCorrectedAnionGap, anionGap, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
+import { albuminCorrectedAnionGap, anionGap, indexedUrineOutput, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
 import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
@@ -27,12 +27,13 @@ const clinicalTools = {
     render: () => hyponatremiaView(main)
   },
   'yogun-bakim': {
-    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂, anyon açığı ve Winter formülü',
+    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂, anyon açığı, Winter formülü ve idrar çıkışı',
     sections: {
       map:['MAP','map-title','Ortalama Arter Basıncı (MAP)'],
       pf:['PaO₂/FiO₂','pf-title','PaO₂/FiO₂ Oranı','p/f p-f pf oksijen oksijenlenme'],
       'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz albumin duzeltilmis'],
-      winter:['Winter formülü','winter-title','Winter Formülü','paco2 metabolik asidoz solunumsal kompansasyon kan gazı']
+      winter:['Winter formülü','winter-title','Winter Formülü','paco2 metabolik asidoz solunumsal kompansasyon kan gazı'],
+      'idrar-cikisi':['İdrar çıkışı','urine-output-title','Saatlik İdrar Çıkışı','oligüri diürez aki abh akut böbrek hasarı urine output']
     },
     path: 'M2 12h5l3-7 4 14 3-7h5', render: intensiveCare
   },
@@ -502,6 +503,20 @@ function intensiveCare() {
         <p>Beklenen PaCO₂ = (1,5 × HCO₃⁻ + 8) ± 2 mmHg. Sonucu arteriyel pH ve klinik bağlamla birlikte değerlendirin.</p>
         <p class="status"><a href="https://www.sfmu.org/upload/consensus/rfe%202019_acidose_metaboliqueSFMUv1-2.pdf#page=4" target="_blank" rel="noopener noreferrer">SRLF/SFMU · Metabolik asidoz, 2019 · Öneri 1.1</a></p>
       </section>
+      <section class="card stack" aria-labelledby="urine-output-title">
+        <h2 id="urine-output-title">Saatlik İdrar Çıkışı</h2>
+        <p>Takip aralığında ölçülen toplam idrar hacmini ve o aralığın süresini girin.</p>
+        <div class="fields">
+          <label class="field">Toplam idrar hacmi (mL)<input id="urine-output-volume" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Vücut ağırlığı (kg)<input id="urine-output-weight" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">Ölçüm süresi (saat)<input id="urine-output-hours" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div class="result"><span>Ortalama idrar çıkışı</span><strong id="urine-output-value" aria-live="polite">—</strong></div>
+        <p class="status" id="urine-output-message" role="status"></p>
+        <p>Ortalama = toplam idrar hacmi ÷ süre ÷ ağırlık.</p>
+        <p class="note">KDIGO 2012’de 6 saat boyunca 0,5 mL/kg/saatin altında idrar çıkışı akut böbrek hasarı ölçütlerinden biridir. Ortalamayı saatlik ölçümler ve serum kreatinin seyriyle birlikte değerlendirin.</p>
+        <p class="status"><a href="https://kdigo.org/wp-content/uploads/2019/01/KDIGO-2012-AKI-Guideline-English.pdf#page=11" target="_blank" rel="noopener noreferrer">KDIGO · Akut böbrek hasarı, 2012 · Bölüm 2.1</a></p>
+      </section>
     </div>`;
 
   function bind(inputIds, calculateValue, outputId, messageId, invalidMessage, unit = 'mmHg') {
@@ -518,6 +533,9 @@ function intensiveCare() {
     'Pozitif basınç değerleri girin. Sistolik basınç diyastolik basınçtan yüksek olmalı.');
   bind(['pao2', 'fio2'], oxygenationRatio, 'pf-value', 'pf-message',
     'Pozitif bir PaO₂ ve yüzde 21 ile 100 arasında bir FiO₂ girin.');
+  bind(['urine-output-volume', 'urine-output-weight', 'urine-output-hours'], indexedUrineOutput,
+    'urine-output-value', 'urine-output-message',
+    'İdrar hacmi sıfır veya pozitif, ağırlık ve ölçüm süresi pozitif olmalı.', 'mL/kg/saat');
   const electrolytes = ['ag-sodium', 'ag-chloride', 'ag-bicarbonate'].map($);
   const albumin = $('ag-albumin');
   const albuminUnit = $('ag-albumin-unit');

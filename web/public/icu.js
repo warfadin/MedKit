@@ -1,3 +1,10 @@
+export function indexedUrineOutput(volumeMl, weightKg, hours) {
+  if (!Number.isFinite(volumeMl) || volumeMl < 0 ||
+      ![weightKg, hours].every(value => Number.isFinite(value) && value > 0)) return null;
+  const output = volumeMl / hours / weightKg;
+  return Number.isFinite(output) && (output > 0 || volumeMl === 0) ? output : null;
+}
+
 export function anionGap(sodium, chloride, bicarbonate) {
   if (![sodium, chloride, bicarbonate].every(Number.isFinite) ||
       sodium <= 0 || chloride <= 0 || bicarbonate < 0) return null;
