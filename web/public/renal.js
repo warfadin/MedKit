@@ -1,3 +1,20 @@
+export function phosphateHandling(serumPhosphate, urinePhosphate, serumCreatinine, urineCreatinine) {
+  if (![serumPhosphate, serumCreatinine, urineCreatinine].every(value => Number.isFinite(value) && value > 0) ||
+      !Number.isFinite(urinePhosphate) || urinePhosphate < 0) return null;
+  const excretion = (urinePhosphate / serumPhosphate) * (serumCreatinine / urineCreatinine);
+  if (!Number.isFinite(excretion) || excretion > 1 || (excretion === 0 && urinePhosphate > 0)) return null;
+
+  // Walton–Bijvoet calculation as reproduced by Jan de Beur et al. (2023).
+  const reabsorption = 1 - excretion;
+  const capacity = reabsorption <= 0.86
+    ? reabsorption
+    : 0.3 * reabsorption / (1 - 0.8 * reabsorption);
+  const tmpGfr = capacity * serumPhosphate;
+  return Number.isFinite(tmpGfr) ? {
+    excretionPercent: 100 * excretion, reabsorptionPercent: 100 * reabsorption, tmpGfr
+  } : null;
+}
+
 export function fractionalExcretionUrea(serumUrea, urineUrea, serumCreatinine, urineCreatinine) {
   if (![serumUrea, serumCreatinine, urineCreatinine].every(value => Number.isFinite(value) && value > 0)
       || !Number.isFinite(urineUrea) || urineUrea < 0) return null;

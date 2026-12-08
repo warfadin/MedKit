@@ -3,7 +3,7 @@ import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
 import { albuminCorrectedAnionGap, anionGap, indexedUrineOutput, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
-import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
+import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, phosphateHandling, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
 
@@ -45,7 +45,8 @@ const clinicalTools = {
       fena:['FENa','fena-title','Fraksiyonel Sodyum Atılımı (FENa)','fe na'],
       feure:['FEüre','feure-title','Fraksiyonel Üre Atılımı (FEüre)','fe urea fe ure feurea akut böbrek hasarı'],
       osmolalite:['Osmolalite ve tonisite','osm-title','Serum Osmolalitesi ve Tonisite','osmolarite efektif osmolalite'],
-      cccr:['CCCR','cccr-title','Kalsiyum/Kreatinin Klirens Oranı (CCCR)','ca cr klirens feCa fhh phpt hiperkalsemi hiperparatiroidi']
+      cccr:['CCCR','cccr-title','Kalsiyum/Kreatinin Klirens Oranı (CCCR)','ca cr klirens feCa fhh phpt hiperkalsemi hiperparatiroidi'],
+      fosfat:['Fosfat atılımı','phosphate-title','Renal Fosfat Atılımı','fosfor hipofosfatemi tmp/gfr tmpgfr trp fep fepo4']
     },
     path: 'M9 4C5 2 3 6 3 10s2 7 5 7c2 0 3-2 3-4V9c0-2-1-4-2-5z M15 4c4-2 6 2 6 6s-2 7-5 7c-2 0-3-2-3-4V9c0-2 1-4 2-5z M9 14v6 M15 14v6',
     render: nephrology
@@ -309,6 +310,25 @@ function nephrology() {
       <p class="note">0,01’in altındaki sonuçlarda ailesel hipokalsiürik hiperkalsemi (FHH) düşünülür. Primer hiperparatiroidiyle örtüşme vardır. Böbrek işlev bozukluğu, D vitamini yetersizliği, gebelik ve tiyazid kullanımı yorumu sınırlar.</p>
       <p class="status"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8789028/" target="_blank" rel="noopener noreferrer">ESE PARAT 2021 konsensüsü · 2022, Soru 1</a> · <a href="https://www.nbt.nhs.uk/sites/default/files/Diagnosis%20of%20primary%20hyperparathyroidism%20and%20familial%20benign%20hypercalcaemia%20FBH.pdf#page=4" target="_blank" rel="noopener noreferrer">Hesaplama · North Bristol NHS, sürüm 5</a></p>
     </section>
+    <section class="card stack" aria-labelledby="phosphate-title">
+      <h2 id="phosphate-title">Renal Fosfat Atılımı</h2>
+      <p>Erişkinlerde açlık kanı ve eşzamanlı ikinci sabah idrarından fosfat ve kreatinin konsantrasyonlarını girin.</p>
+      <div class="fields">
+        <label class="field">Serum fosfatı (mg/dL)<input id="phosphate-serum" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">İdrar fosfatı (mg/dL)<input id="phosphate-urine" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Serum kreatinini (mg/dL)<input id="phosphate-serum-creatinine" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">İdrar kreatinini (mg/dL)<input id="phosphate-urine-creatinine" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="result" aria-live="polite">
+        <span>Fraksiyonel fosfat atılımı</span><strong id="phosphate-excretion">—</strong>
+        <span>Tübüler fosfat geri emilimi (TRP)</span><strong id="phosphate-reabsorption">—</strong>
+        <span>Hesaplanan TmP/GFR</span><strong id="phosphate-tmpgfr">—</strong>
+      </div>
+      <p class="status" id="phosphate-message" role="status"></p>
+      <p>Fraksiyonel atılım (%) = (idrar fosfatı × serum kreatinini) ÷ (serum fosfatı × idrar kreatinini) × 100. TRP (%) = 100 − fraksiyonel atılım (%).</p>
+      <p class="note">Hipofosfatemide sonuçları eşzamanlı serum fosfatı ve yaşa uygun TmP/GFR referans aralığıyla birlikte değerlendirin.</p>
+      <p class="status"><a href="https://doi.org/10.1111/joim.13593" target="_blank" rel="noopener noreferrer">Jan de Beur ve ark. · Tümör kaynaklı osteomalazi rehberi, 2023</a></p>
+    </section>
     </div>`;
 
   const age = $('egfr-age');
@@ -336,6 +356,21 @@ function nephrology() {
   bindFractionalSodium();
   bindFractionalUrea();
   bindCalciumCreatinineClearanceRatio();
+  bindPhosphateHandling();
+}
+
+function bindPhosphateHandling() {
+  const fields = ['serum', 'urine', 'serum-creatinine', 'urine-creatinine'].map(id => $('phosphate-' + id));
+  function update() {
+    const complete = fields.every(field => field.value.trim() !== '');
+    const result = complete ? phosphateHandling(...fields.map(field => decimal(field.value))) : null;
+    $('phosphate-excretion').textContent = result ? '%' + showNumber(result.excretionPercent) : '—';
+    $('phosphate-reabsorption').textContent = result ? '%' + showNumber(result.reabsorptionPercent) : '—';
+    $('phosphate-tmpgfr').textContent = result ? showNumber(result.tmpGfr) + ' mg/dL' : '—';
+    $('phosphate-message').textContent = complete && !result
+      ? 'Girdileri, birimlerini ve örneklerin eşzamanlı alındığını kontrol edin.' : '';
+  }
+  fields.forEach(field => { field.oninput = update; });
 }
 
 function bindFractionalUrea() {

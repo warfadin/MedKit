@@ -55,7 +55,21 @@ test('anion gap omits potassium and preserves zero and negative results', () => 
   assert.equal(anionGap(140, 0, 24), null);
   assert.equal(anionGap(140, 104, -1), null);
 });
-import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,phosphateHandling,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+
+test('phosphate handling computes FE and TRP with both TmP/GFR branches', () => {
+  const low = phosphateHandling(2, 40, 1, 100);
+  assert.equal(low.excretionPercent, 20);
+  assert.equal(low.reabsorptionPercent, 80);
+  assert.equal(low.tmpGfr, 1.6);
+  assert.equal(phosphateHandling(2, 28, 1, 100).tmpGfr, 1.72);
+  assert.ok(Math.abs(phosphateHandling(2, 20, 1, 100).tmpGfr - (0.54 / 0.28)) < 1e-12);
+  assert.equal(phosphateHandling(2, 0, 1, 100).reabsorptionPercent, 100);
+  assert.equal(phosphateHandling(2, 200, 1, 100).tmpGfr, 0);
+  assert.equal(phosphateHandling(2, 201, 1, 100), null);
+  assert.equal(phosphateHandling(2, 40, 1, 0), null);
+  assert.equal(phosphateHandling(2, -1, 1, 100), null);
+});
 
 test('fractional urea excretion returns a percent and detects invalid denominators', () => {
   assert.equal(fractionalExcretionUrea(80, 1200, 2, 100), 30);
