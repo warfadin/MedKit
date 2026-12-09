@@ -33,9 +33,9 @@ button:disabled { opacity:.65; cursor:wait; }
 .brand-mark,.tile-icon { display:grid; place-items:center; background:var(--soft); color:var(--blue); border-radius:13px; width:43px; height:43px; flex:none; }
 .brand-mark { background:#245dcc; color:white; font-size:32px; }
 .accent { color:var(--blue); }
-nav { display:grid; gap:6px; }
-nav a { display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 10px; border-radius:10px; color:var(--muted); text-decoration:none; font-size:13px; font-weight:650; }
-nav a[aria-current=page],nav a:hover { background:var(--soft); color:var(--blue); }
+#nav { display:grid; gap:6px; }
+#nav a,.section-nav a { display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 10px; border-radius:10px; color:var(--muted); text-decoration:none; font-size:13px; font-weight:650; }
+#nav a[aria-current=page],#nav a:hover,.section-nav a:hover { background:var(--soft); color:var(--blue); }
 .icon { width:20px; height:20px; flex:none; vertical-align:middle; }
 .side-foot { margin:auto 9px 0; color:var(--muted); font-size:13px; display:flex; gap:8px; align-items:center; }
 .dot { width:8px; height:8px; background:#27a17b; border-radius:50%; }
@@ -111,14 +111,14 @@ ul { margin:.3rem 0 .6rem; padding-inline-start:1.25rem; }
     padding-inline:var(--left-gutter) var(--right-gutter);
   }
   .utilities { flex-wrap:wrap; }
-  nav {
+  #nav {
     position:fixed; z-index:2; inset:auto 0 0; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px;
     background:var(--panel); border-top:1px solid var(--line);
     padding-block:5px calc(5px + env(safe-area-inset-bottom));
     padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
   }
-  nav a { flex-direction:column; justify-content:center; text-align:center; padding:4px 1px; gap:3px; font-size:clamp(10px,2.75vw,12px); }
-  nav a span { max-width:100%; overflow-wrap:anywhere; }
+  #nav a { flex-direction:column; justify-content:center; text-align:center; padding:4px 1px; gap:3px; font-size:clamp(10px,2.75vw,12px); }
+  #nav a span { max-width:100%; overflow-wrap:anywhere; }
   main,footer { padding-block:22px; padding-inline:var(--left-gutter) var(--right-gutter); }
   footer { padding-bottom:var(--nav-clearance); flex-wrap:wrap; }
   #toast {
