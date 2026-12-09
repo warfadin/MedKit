@@ -1,7 +1,8 @@
 import { decimal } from './calculator.js';
-import { assessHyponatremia, glucoseCorrectedSodium } from './hyponatremia.js';
+import { assessHyponatremia, glucoseCorrectedSodium, measuredSodiumChange } from './hyponatremia.js';
 
 const sodiumFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+const changeFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 const outcomes = {
   'need-sodium': ['Serum sodyumunu girin', 'Değerlendirmeye serum sodyumuyla başlayın. Semptomları laboratuvar sonuçlarını beklemeden değerlendirin.'],
@@ -68,6 +69,22 @@ export function hyponatremiaView(main) {
         <a href="https://www.kjim.org/journal/view.php?number=170730&amp;viewtype=pubreader" target="_blank" rel="noopener noreferrer">KSN önerileri · 2022, Tablo 3</a> ·
         <a href="https://www.endocrinology.org/media/xhrhxhxm/emergency-management-of-severe-and-moderately-severely-symptomatic-hyponatraemia-in-adult-patients-2022.pdf" target="_blank" rel="noopener noreferrer">Society for Endocrinology · 2022</a></p>
       </section>
+      <section class="card stack wide" aria-labelledby="hypo-trend-title">
+        <h2 id="hypo-trend-title">Seri Sodyum Takibi</h2>
+        <p>Ölçüm saatlerini kontrol edin. Elinizde yalnızca bir karşılaştırma değeri varsa diğer alanı boş bırakabilirsiniz.</p>
+        <div class="fields">
+          ${field('hypo-trend-current','Son ölçülen sodyum (mmol/L)')}
+          ${field('hypo-trend-before-24','24 saat önce ölçülen sodyum (mmol/L)')}
+          ${field('hypo-trend-before-48','48 saat önce ölçülen sodyum (mmol/L)')}
+        </div>
+        <div class="result" aria-live="polite">
+          <span>24 saatte ölçülen değişim</span><strong id="hypo-trend-change-24">—</strong>
+          <span>48 saatte ölçülen değişim</span><strong id="hypo-trend-change-48">—</strong>
+        </div>
+        <p id="hypo-trend-message" class="status" role="status"></p>
+        <p>Değişim, son ölçümden önceki ölçüm çıkarılarak hesaplanır. Ara ölçümler pencere içindeki daha büyük artışları gösterebilir. Sonucu klinik risk ve seri ölçümlerle birlikte değerlendirin.</p>
+        <p class="status"><a href="https://doi.org/10.1530/EJE-13-1020" target="_blank" rel="noopener noreferrer">Avrupa hiponatremi kılavuzu · 2014, bölüm 3.4</a></p>
+      </section>
     </div>`;
   const get = (key) => main.querySelector('#hypo-' + key);
   const numeric = ['sodium', 'serumOsm', 'urineOsm', 'urineSodium'];
@@ -104,5 +121,22 @@ export function hyponatremiaView(main) {
   }
   main.querySelectorAll('input').forEach((input) => { input.oninput = update; });
   main.querySelectorAll('select').forEach((select) => { select.onchange = update; });
+  const current = get('trend-current');
+  const prior = [24, 48].map(hours => [hours, get('trend-before-' + hours)]);
+  function updateTrend() {
+    const lastSodium = decimal(current.value);
+    for (const [hours, input] of prior) {
+      const change = measuredSodiumChange(lastSodium, decimal(input.value));
+      get('trend-change-' + hours).textContent = change === null ? '—' : changeFormat.format(change) + ' mmol/L';
+    }
+    const invalid = [current, ...prior.map(([, input]) => input)].some(input => {
+      if (!input.value.trim()) return false;
+      const sodium = decimal(input.value);
+      return !Number.isFinite(sodium) || sodium <= 0;
+    });
+    get('trend-message').textContent = invalid ? 'Ölçülen sodyum değerlerini pozitif sayı olarak girin.' : '';
+  }
+  current.oninput = updateTrend;
+  prior.forEach(([, input]) => { input.oninput = updateTrend; });
   update();
 }

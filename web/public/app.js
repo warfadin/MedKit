@@ -143,7 +143,7 @@ function home() {
     hesaplayici: 'infüzyon infuzyon vazopressör noradrenalin adrenalin dopamin dobutamin',
     kilavuzlar: 'guideline rehber referans',
     menuler: 'yemek hastane çamlık personel',
-    'araclar/hiponatremi': 'siad siadh uygunsuz adh sodyum duzeltilmis sodyum hiperglisemi glukoz hillier',
+    'araclar/hiponatremi': 'siad siadh uygunsuz adh sodyum duzeltilmis sodyum hiperglisemi glukoz hillier seri sodyum takibi sodyum degisimi',
     'araclar/yogun-bakim': 'map ortalama arter basıncı oksijen pao2 fio2',
     'araclar/nefroloji': 'böbrek kreatinin egfr albümin protein idrar osmolalite tonisite fena fraksiyonel sodyum atılımı'
   };

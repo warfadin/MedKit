@@ -1,3 +1,8 @@
+export function measuredSodiumChange(current, previous) {
+  if (![current, previous].every(value => Number.isFinite(value) && value > 0)) return null;
+  return current - previous;
+}
+
 export function glucoseCorrectedSodium(sodium, glucoseMgDl) {
   if (!Number.isFinite(sodium) || sodium <= 0 || !Number.isFinite(glucoseMgDl) || glucoseMgDl < 100) return null;
   const corrected = sodium + 2.4 * ((glucoseMgDl - 100) / 100);

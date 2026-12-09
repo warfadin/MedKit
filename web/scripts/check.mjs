@@ -96,7 +96,18 @@ test('calcium creatinine clearance ratio returns a fraction from paired concentr
     }
   }
 });
-import {assessHyponatremia,glucoseCorrectedSodium} from '../public/hyponatremia.js';
+import {assessHyponatremia,glucoseCorrectedSodium,measuredSodiumChange} from '../public/hyponatremia.js';
+
+test('measured sodium change preserves direction and requires both measurements', () => {
+  assert.equal(measuredSodiumChange(126, 120), 6);
+  assert.equal(measuredSodiumChange(126, 116), 10);
+  assert.equal(measuredSodiumChange(118, 120), -2);
+  assert.equal(measuredSodiumChange(120, 120), 0);
+  for (const invalid of [undefined, NaN, 0, -1, Infinity, '120']) {
+    assert.equal(measuredSodiumChange(126, invalid), null);
+    assert.equal(measuredSodiumChange(invalid, 120), null);
+  }
+});
 
 test('Hillier sodium correction applies only at or above the glucose reference', () => {
   assert.equal(glucoseCorrectedSodium(128, 350), 134);
