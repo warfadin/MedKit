@@ -55,7 +55,7 @@ test('anion gap omits potassium and preserves zero and negative results', () => 
   assert.equal(anionGap(140, 0, 24), null);
   assert.equal(anionGap(140, 104, -1), null);
 });
-import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,phosphateHandling,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,nonIndexedEgfr,phosphateHandling,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
 
 test('phosphate handling computes FE and TRP with both TmP/GFR branches', () => {
   const low = phosphateHandling(2, 40, 1, 100);
@@ -214,6 +214,20 @@ test('spot uACR converts concentrations and applies the KDIGO 2024 mg/g boundari
   assert.deepEqual(calculate({albumin:0}),{ratio:0,category:'A1'});
   for (const invalid of [{albumin:-1},{albumin:NaN},{albuminUnit:'g/L'},{creatinine:0},{creatinine:Infinity},{creatinineUnit:'mg/L'}]) {
     assert.equal(calculate(invalid),null);
+  }
+});
+
+test('nonindexed eGFR uses Mosteller surface area without rounding the intermediate value', () => {
+  const short = nonIndexedEgfr(51.9, 144, 36);
+  assert.equal(short.bodySurfaceArea, 1.2);
+  assert.ok(Math.abs(short.estimate - 36) < 1e-10);
+
+  const tall = nonIndexedEgfr(60, 180, 100);
+  assert.ok(Math.abs(tall.bodySurfaceArea - 2.2360679775) < 1e-10);
+  assert.ok(Math.abs(tall.estimate - 77.5514905491) < 1e-8);
+
+  for (const args of [[0, 180, 100], [60, 0, 100], [60, 180, -1], [60, NaN, 100], [60, 180, Infinity], [60, 180, '100'], [60, Number.MAX_VALUE, 100]]) {
+    assert.equal(nonIndexedEgfr(...args), null);
   }
 });
 

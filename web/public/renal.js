@@ -53,6 +53,14 @@ export function estimatedGfr({ age, sex, creatinine, unit }) {
   return Number.isFinite(estimate) && estimate > 0 ? estimate : null;
 }
 
+export function nonIndexedEgfr(indexedEgfr, heightCm, weightKg) {
+  if (![indexedEgfr, heightCm, weightKg].every(value => Number.isFinite(value) && value > 0)) return null;
+
+  const bodySurfaceArea = Math.sqrt(heightCm * weightKg / 3600);
+  const estimate = indexedEgfr * (bodySurfaceArea / 1.73);
+  return Number.isFinite(estimate) && estimate > 0 ? { bodySurfaceArea, estimate } : null;
+}
+
 export function urineAlbuminCreatinineRatio({ albumin, albuminUnit, creatinine, creatinineUnit }) {
   if (!Number.isFinite(albumin) || albumin < 0 || !Number.isFinite(creatinine) || creatinine <= 0) return null;
   if (albuminUnit !== 'mg/L' && albuminUnit !== 'mg/dL') return null;

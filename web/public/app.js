@@ -3,7 +3,7 @@ import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
 import { albuminCorrectedAnionGap, anionGap, indexedUrineOutput, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
-import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, phosphateHandling, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
+import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, nonIndexedEgfr, phosphateHandling, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
 
@@ -41,6 +41,7 @@ const clinicalTools = {
     title: 'Nefroloji Araçları', description: 'eGFR, FENa, FEüre, uACR, serum osmolalitesi ve kalsiyum/kreatinin klirens oranı',
     sections: {
       egfr:['eGFR','egfr-title','Tahmini Glomerüler Filtrasyon Hızı (eGFR)','ckd-epi gfr'],
+      absoluteGfr:['İndekssiz eGFR','absolute-gfr-title','İndekssiz eGFR','mutlak gfr bsa vücut yüzey alanı vya mosteller'],
       uacr:['uACR','uacr-title','İdrar Albümin/Kreatinin Oranı (uACR)','acr albuminuri mikroalbumin'],
       fena:['FENa','fena-title','Fraksiyonel Sodyum Atılımı (FENa)','fe na'],
       feure:['FEüre','feure-title','Fraksiyonel Üre Atılımı (FEüre)','fe urea fe ure feurea akut böbrek hasarı'],
@@ -223,6 +224,25 @@ function nephrology() {
         <a href="https://www.niddk.nih.gov/research-funding/research-programs/kidney-clinical-research-epidemiology/laboratory/glomerular-filtration-rate-equations/adults" target="_blank" rel="noopener noreferrer">NIDDK · Denklem ve birimler</a> ·
         <a href="https://kdigo.org/guidelines/ckd-evaluation-and-management/" target="_blank" rel="noopener noreferrer">KDIGO · 2024 KBH kılavuzu</a></p>
     </section>
+    <section class="card stack" aria-labelledby="absolute-gfr-title">
+      <h2 id="absolute-gfr-title">İndekssiz eGFR</h2>
+      <p>Yetişkinlerde raporlanan eGFR’yi kişinin vücut yüzey alanına göre mL/dk cinsine çevirin.</p>
+      <div class="fields">
+        <label class="field">Raporlanan eGFR (mL/dk/1,73 m²)<input id="absolute-gfr-indexed" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Boy (cm)<input id="absolute-gfr-height" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Ağırlık (kg)<input id="absolute-gfr-weight" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="result" aria-live="polite">
+        <span>Vücut yüzey alanı (VYA)</span><strong id="absolute-gfr-bsa">—</strong>
+        <span>İndekssiz eGFR</span><strong id="absolute-gfr-value">—</strong>
+      </div>
+      <p class="status" id="absolute-gfr-message" role="status"></p>
+      <p>VYA = √(boy × ağırlık ÷ 3600). İndekssiz eGFR = raporlanan eGFR × VYA ÷ 1,73.</p>
+      <p class="note">KBH evrelemesinde 1,73 m²’ye indeksli eGFR kullanılır. İlaç dozunu değerlendirirken ürün bilgisinde belirtilen böbrek fonksiyonu ölçütünü esas alın. Kreatinin hızla değiştiğinde eGFR güvenilir olmayabilir.</p>
+      <p class="status"><a href="https://pubmed.ncbi.nlm.nih.gov/3657876/" target="_blank" rel="noopener noreferrer">Mosteller · 1987</a> ·
+        <a href="https://kdigo.org/guidelines/ckd-evaluation-and-management/" target="_blank" rel="noopener noreferrer">KDIGO · 2024, 4.2.4</a> ·
+        <a href="https://www.niddk.nih.gov/research-funding/research-programs/kidney-clinical-research-epidemiology/laboratory/ckd-drug-dosing-providers" target="_blank" rel="noopener noreferrer">NIDDK · 2024</a></p>
+    </section>
     <section class="card stack" aria-labelledby="uacr-title">
       <h2 id="uacr-title">İdrar Albümin/Kreatinin Oranı (uACR)</h2>
       <p>İki değeri aynı spot idrar örneğinden girin.</p>
@@ -351,12 +371,25 @@ function nephrology() {
     update();
     if (hadValue) $('egfr-message').textContent = 'Kreatinin değerini seçtiğiniz birimle tekrar girin.';
   };
+  bindNonIndexedEgfr();
   bindUrineAlbuminRatio();
   bindSerumOsmolality();
   bindFractionalSodium();
   bindFractionalUrea();
   bindCalciumCreatinineClearanceRatio();
   bindPhosphateHandling();
+}
+
+function bindNonIndexedEgfr() {
+  const fields = ['indexed', 'height', 'weight'].map(id => $('absolute-gfr-' + id));
+  function update() {
+    const complete = fields.every(field => field.value.trim() !== '');
+    const result = complete ? nonIndexedEgfr(...fields.map(field => decimal(field.value))) : null;
+    $('absolute-gfr-bsa').textContent = result ? showNumber(result.bodySurfaceArea) + ' m²' : '—';
+    $('absolute-gfr-value').textContent = result ? showNumber(result.estimate) + ' mL/dk' : '—';
+    $('absolute-gfr-message').textContent = complete && !result ? 'eGFR, boy ve ağırlık için pozitif sayılar girin.' : '';
+  }
+  fields.forEach(field => { field.oninput = update; });
 }
 
 function bindPhosphateHandling() {
