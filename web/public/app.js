@@ -219,6 +219,7 @@ function nephrology() {
       </div>
       <div class="result"><span>eGFR</span><strong id="egfr-value" aria-live="polite">—</strong></div>
       <p class="status" id="egfr-message" role="status"></p>
+      <div><button type="button" id="egfr-transfer" disabled>Sonucu indekssiz eGFR hesabına aktar</button></div>
       <p class="note">Kreatinin hızla değişiyorsa bu tahmin güvenilir değildir. Kronik böbrek hastalığı tanısında sonucu süre ve diğer böbrek hasarı göstergeleriyle birlikte değerlendirin.</p>
       <p class="status"><a href="https://pubmed.ncbi.nlm.nih.gov/34554658/" target="_blank" rel="noopener noreferrer">Inker ve ark. · 2021</a> ·
         <a href="https://www.niddk.nih.gov/research-funding/research-programs/kidney-clinical-research-epidemiology/laboratory/glomerular-filtration-rate-equations/adults" target="_blank" rel="noopener noreferrer">NIDDK · Denklem ve birimler</a> ·
@@ -226,7 +227,7 @@ function nephrology() {
     </section>
     <section class="card stack" aria-labelledby="absolute-gfr-title">
       <h2 id="absolute-gfr-title">İndekssiz eGFR</h2>
-      <p>Yetişkinlerde raporlanan eGFR’yi kişinin vücut yüzey alanına göre mL/dk cinsine çevirin.</p>
+      <p>Yetişkinlerde raporlanan veya yukarıdaki CKD-EPI kartından aktarılan eGFR’yi mL/dk cinsine çevirin.</p>
       <div class="fields">
         <label class="field">Raporlanan eGFR (mL/dk/1,73 m²)<input id="absolute-gfr-indexed" inputmode="decimal" autocomplete="off"></label>
         <label class="field">Boy (cm)<input id="absolute-gfr-height" inputmode="decimal" autocomplete="off"></label>
@@ -356,11 +357,17 @@ function nephrology() {
   const creatinine = $('egfr-creatinine');
   const unit = $('egfr-unit');
   const format = new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 1});
+  const inputFormat = new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 1, useGrouping:false});
+  const transfer = $('egfr-transfer');
+  let transferableValue = '';
   function update() {
     const complete = age.value.trim() !== '' && sex.value !== '' && creatinine.value.trim() !== '';
     const result = complete ? estimatedGfr({
       age: decimal(age.value), sex: sex.value, creatinine: decimal(creatinine.value), unit: unit.value
     }) : null;
+    // Transfer the same rounded value displayed in the source card.
+    transferableValue = result === null ? '' : inputFormat.format(result);
+    transfer.disabled = !(decimal(transferableValue) > 0);
     $('egfr-value').textContent = result === null ? '—' : format.format(result) + ' mL/dk/1,73 m²';
     $('egfr-message').textContent = complete && result === null ? '18 veya üzeri tam yaş ve pozitif kreatinin girin.' : '';
   }
@@ -372,6 +379,15 @@ function nephrology() {
     if (hadValue) $('egfr-message').textContent = 'Kreatinin değerini seçtiğiniz birimle tekrar girin.';
   };
   bindNonIndexedEgfr();
+  transfer.onclick = () => {
+    const indexedInput = $('absolute-gfr-indexed');
+    indexedInput.value = transferableValue;
+    indexedInput.dispatchEvent(new Event('input', {bubbles:true}));
+    const target = '#araclar/nefroloji/absoluteGfr';
+    if (location.hash === target) draw(true);
+    else location.hash = target;
+    notify('eGFR değeri aktarıldı.');
+  };
   bindUrineAlbuminRatio();
   bindSerumOsmolality();
   bindFractionalSodium();
