@@ -5,7 +5,7 @@ import {parseUniversity} from '../worker/university.js';
 import {cached,refresh} from '../public/cache.js';
 import {topics} from '../public/config.js';
 import {selectGuideEntry,validGuide} from '../public/guide-content.js';
-import {albuminCorrectedAnionGap,anionGap,indexedUrineOutput,meanArterialPressure,oxygenationRatio,winterCompensation} from '../public/icu.js';
+import {albuminCorrectedAnionGap,anionGap,indexedUrineOutput,meanArterialPressure,oxygenationRatio,saturationToFio2Ratio,winterCompensation} from '../public/icu.js';
 
 test('indexed urine output handles timed collections, zero volume and invalid inputs', () => {
   assert.equal(indexedUrineOutput(210, 70, 6), 0.5);
@@ -243,6 +243,17 @@ test('2021 creatinine eGFR matches both equation branches and both units', () =>
   assert.ok(estimatedGfr(example) > 0);
   for (const invalid of [{age:17},{age:18.5},{sex:''},{creatinine:0},{creatinine:Infinity},{unit:'mmol/L'}]) {
     assert.equal(estimatedGfr({...example,...invalid}),null);
+  }
+});
+
+test('SpO₂/FiO₂ uses percentage FiO₂ and accepts saturation through 97%', () => {
+  assert.equal(saturationToFio2Ratio(92, 40), 230);
+  assert.equal(saturationToFio2Ratio(97, 50), 194);
+  assert.equal(saturationToFio2Ratio(94, 100), 94);
+  assert.ok(Math.abs(saturationToFio2Ratio(92.5, 37) - 250) < 1e-10);
+  assert.ok(Math.abs(saturationToFio2Ratio(94, 21) - 447.619047619) < 1e-9);
+  for (const args of [[97.1, 40], [100, 40], [0, 40], [NaN, 40], [92, 20], [92, 101], [92, 0.4]]) {
+    assert.equal(saturationToFio2Ratio(...args), null);
   }
 });
 

@@ -22,6 +22,11 @@ export function oxygenationRatio(pao2, fio2Percent) {
   const ratio = pao2 / (fio2Percent / 100);
   return Number.isFinite(ratio) ? ratio : null;
 }
+export function saturationToFio2Ratio(spo2Percent, fio2Percent) {
+  // Matthay et al. (2024), Table 1 limits use of the S/F ratio to SpO₂ ≤97%.
+  return spo2Percent <= 97 ? oxygenationRatio(spo2Percent, fio2Percent) : null;
+}
+
 export function albuminCorrectedAnionGap(gap, albumin, unit) {
   if (!Number.isFinite(gap) || !Number.isFinite(albumin) || albumin <= 0) return null;
   if (unit !== 'g/L' && unit !== 'g/dL') return null;

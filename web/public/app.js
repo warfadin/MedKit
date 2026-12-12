@@ -2,7 +2,7 @@ import { topics, hospitalURL, universityURL } from './config.js';
 import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
-import { albuminCorrectedAnionGap, anionGap, indexedUrineOutput, meanArterialPressure, oxygenationRatio, winterCompensation } from './icu.js';
+import { albuminCorrectedAnionGap, anionGap, indexedUrineOutput, meanArterialPressure, oxygenationRatio, saturationToFio2Ratio, winterCompensation } from './icu.js';
 import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, nonIndexedEgfr, phosphateHandling, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
@@ -27,10 +27,11 @@ const clinicalTools = {
     render: () => hyponatremiaView(main)
   },
   'yogun-bakim': {
-    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂, anyon açığı, Winter formülü ve idrar çıkışı',
+    title: 'Yoğun Bakım Araçları', description: 'Ortalama arter basıncı, PaO₂/FiO₂, SpO₂/FiO₂, anyon açığı, Winter formülü ve idrar çıkışı',
     sections: {
       map:['MAP','map-title','Ortalama Arter Basıncı (MAP)'],
       pf:['PaO₂/FiO₂','pf-title','PaO₂/FiO₂ Oranı','p/f p-f pf oksijen oksijenlenme'],
+      sf:['SpO₂/FiO₂','sf-title','SpO₂/FiO₂ Oranı','s/f s-f sf spo2 satürasyon pulse oksimetre ards hipoksemi'],
       'anyon-acigi':['Anyon açığı','anion-gap-title','Anyon Açığı','anion gap anyon gap bikarbonat asit baz albumin duzeltilmis'],
       winter:['Winter formülü','winter-title','Winter Formülü','paco2 metabolik asidoz solunumsal kompansasyon kan gazı'],
       'idrar-cikisi':['İdrar çıkışı','urine-output-title','Saatlik İdrar Çıkışı','oligüri diürez aki abh akut böbrek hasarı urine output']
@@ -555,6 +556,19 @@ function intensiveCare() {
         <p>PaO₂ ÷ (FiO₂ % ÷ 100). FiO₂ değerini kan gazı örneğinin alındığı andaki oksijen desteğine göre girin.</p>
         <p class="status"><a href="https://pubmed.ncbi.nlm.nih.gov/23370826/" target="_blank" rel="noopener noreferrer">Kaynak · Villar ve ark.</a></p>
       </section>
+      <section class="card stack" aria-labelledby="sf-title">
+        <h2 id="sf-title">SpO₂/FiO₂ Oranı</h2>
+        <p>Güvenilir oksimetre sinyaliyle ölçülen SpO₂’yi ve aynı andaki FiO₂’yi girin.</p>
+        <div class="fields">
+          <label class="field">SpO₂ (%)<input id="sf-spo2" inputmode="decimal" autocomplete="off"></label>
+          <label class="field">SpO₂ ölçümü sırasındaki FiO₂ (%)<input id="sf-fio2" inputmode="decimal" autocomplete="off" placeholder="Ör. 40"></label>
+        </div>
+        <div class="result"><span>SpO₂/FiO₂</span><strong id="sf-value" aria-live="polite">—</strong></div>
+        <p class="status" id="sf-message" role="status"></p>
+        <p>Oran = SpO₂ (%) ÷ (FiO₂ (%) ÷ 100). Küresel ARDS tanımında bu oran SpO₂ %97 veya altındayken kullanılır.</p>
+        <p class="note">ARDS değerlendirmesinde oranı diğer tanı ölçütleri ve solunum desteğiyle birlikte yorumlayın. Hesap rakım düzeltmesi içermez. Deniz seviyesinden 1.000 m’nin üzerinde kaynakta belirtilen düzeltmeyi uygulayın.</p>
+        <p class="status"><a href="https://doi.org/10.1164/rccm.202303-0558WS" target="_blank" rel="noopener noreferrer">Matthay ve ark. · Küresel ARDS Tanımı, 2024 · Tablo 1</a></p>
+      </section>
       <section class="card stack" aria-labelledby="anion-gap-title">
         <h2 id="anion-gap-title">Anyon Açığı</h2>
         <p>Aynı örnekten ölçülen değerleri girin.</p>
@@ -608,7 +622,7 @@ function intensiveCare() {
     function update() {
       const complete = inputs.every(input => input.value.trim() !== '');
       const result = complete ? calculateValue(...inputs.map(input => decimal(input.value))) : null;
-      $(outputId).textContent = result === null ? '—' : showNumber(result) + ' ' + unit;
+      $(outputId).textContent = result === null ? '—' : showNumber(result) + (unit ? ' ' + unit : '');
       $(messageId).textContent = complete && result === null ? invalidMessage : '';
     }
     inputs.forEach(input => { input.oninput = update; });
@@ -617,6 +631,8 @@ function intensiveCare() {
     'Pozitif basınç değerleri girin. Sistolik basınç diyastolik basınçtan yüksek olmalı.');
   bind(['pao2', 'fio2'], oxygenationRatio, 'pf-value', 'pf-message',
     'Pozitif bir PaO₂ ve yüzde 21 ile 100 arasında bir FiO₂ girin.');
+  bind(['sf-spo2', 'sf-fio2'], saturationToFio2Ratio, 'sf-value', 'sf-message',
+    'SpO₂ için 0’dan büyük, en fazla %97; FiO₂ için %21–100 arasında bir değer girin.', '');
   bind(['urine-output-volume', 'urine-output-weight', 'urine-output-hours'], indexedUrineOutput,
     'urine-output-value', 'urine-output-message',
     'İdrar hacmi sıfır veya pozitif, ağırlık ve ölçüm süresi pozitif olmalı.', 'mL/kg/saat');
