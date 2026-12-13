@@ -3,7 +3,7 @@ import { cached, read, refresh, write } from './cache.js';
 import { selectGuideEntry, validGuide } from './guide-content.js';
 import { agents, calculate, decimal, sliderDose, sliderLimit, sliderProgress } from './calculator.js';
 import { albuminCorrectedAnionGap, anionGap, indexedUrineOutput, meanArterialPressure, oxygenationRatio, saturationToFio2Ratio, winterCompensation } from './icu.js';
-import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, nonIndexedEgfr, phosphateHandling, serumOsmolality, urineAlbuminCreatinineRatio } from './renal.js';
+import { calciumCreatinineClearanceRatio, estimatedGfr, fractionalExcretionSodium, fractionalExcretionUrea, nonIndexedEgfr, phosphateHandling, serumOsmolality, urineAlbuminCreatinineRatio, urineExcretion24h } from './renal.js';
 import { hyponatremiaView } from './hyponatremia-view.js';
 import { watchAppUpdates } from './updates.js';
 
@@ -44,6 +44,7 @@ const clinicalTools = {
       egfr:['eGFR','egfr-title','Tahmini Glomerüler Filtrasyon Hızı (eGFR)','ckd-epi gfr'],
       absoluteGfr:['İndekssiz eGFR','absolute-gfr-title','İndekssiz eGFR','mutlak gfr bsa vücut yüzey alanı vya mosteller'],
       uacr:['uACR','uacr-title','İdrar Albümin/Kreatinin Oranı (uACR)','acr albuminuri mikroalbumin'],
+      '24-saat-idrar':['24 saatlik idrar','urine-24h-title','24 Saatlik İdrarda Albümin ve Protein','proteinüri albuminuri mg/gün mg/24 saat aer idrar proteini'],
       fena:['FENa','fena-title','Fraksiyonel Sodyum Atılımı (FENa)','fe na'],
       feure:['FEüre','feure-title','Fraksiyonel Üre Atılımı (FEüre)','fe urea fe ure feurea akut böbrek hasarı'],
       osmolalite:['Osmolalite ve tonisite','osm-title','Serum Osmolalitesi ve Tonisite','osmolarite efektif osmolalite'],
@@ -264,6 +265,25 @@ function nephrology() {
       <p class="status"><a href="https://www.niddk.nih.gov/health-information/professionals/advanced-search/quick-reference-uacr-gfr" target="_blank" rel="noopener noreferrer">NIDDK · Hesaplama</a> ·
         <a href="https://kdigo.org/guidelines/ckd-evaluation-and-management/" target="_blank" rel="noopener noreferrer">KDIGO · 2024 albüminüri kategorileri</a></p>
     </section>
+    <section class="card stack" aria-labelledby="urine-24h-title">
+      <h2 id="urine-24h-title">24 Saatlik İdrarda Albümin ve Protein</h2>
+      <p>Tam 24 saatlik koleksiyonun toplam hacmini ve aynı koleksiyondan ölçülen konsantrasyonu girin.</p>
+      <div class="fields">
+        <label class="field">Ölçülen madde<select id="urine-24h-analyte">
+          <option value="albumin">Albümin</option><option value="protein">Total protein</option>
+        </select></label>
+        <label class="field">Konsantrasyon birimi<select id="urine-24h-unit">
+          <option value="mg/L">mg/L</option><option value="mg/dL">mg/dL</option><option value="g/L">g/L</option>
+        </select></label>
+        <label class="field">İdrar konsantrasyonu<input id="urine-24h-concentration" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">24 saatlik toplam hacim (mL)<input id="urine-24h-volume" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="result" aria-live="polite"><span id="urine-24h-label">24 saatlik albümin atılımı</span><strong id="urine-24h-value">—</strong></div>
+      <p class="status" id="urine-24h-message" role="status"></p>
+      <p>Atılım (mg/24 saat) = konsantrasyon (mg/L) × toplam hacim (L).</p>
+      <p class="note">Spot uACR mg/g cinsinden bir orandır. Bu hesap, tam 24 saatte toplanan idrardaki miktarı mg/24 saat cinsinden verir. Eksik toplama sonucu etkiler.</p>
+      <p class="status"><a href="https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf#page=77" target="_blank" rel="noopener noreferrer">KDIGO · 2024 KBH kılavuzu · Bölüm 1.3</a></p>
+    </section>
     <section class="card stack" aria-labelledby="fena-title">
       <h2 id="fena-title">Fraksiyonel Sodyum Atılımı (FENa)</h2>
       <p>Serum ve spot idrar değerlerini aynı zamanda alınan örneklerden girin. Her kreatinin değerinin birimini ayrı seçin.</p>
@@ -390,11 +410,36 @@ function nephrology() {
     notify('eGFR değeri aktarıldı.');
   };
   bindUrineAlbuminRatio();
+  bindUrineExcretion24h();
   bindSerumOsmolality();
   bindFractionalSodium();
   bindFractionalUrea();
   bindCalciumCreatinineClearanceRatio();
   bindPhosphateHandling();
+}
+
+function bindUrineExcretion24h() {
+  const analyte = $('urine-24h-analyte');
+  const unit = $('urine-24h-unit');
+  const concentration = $('urine-24h-concentration');
+  const volume = $('urine-24h-volume');
+  const message = $('urine-24h-message');
+
+  function update() {
+    const complete = concentration.value.trim() !== '' && volume.value.trim() !== '';
+    const mass = complete ? urineExcretion24h(decimal(concentration.value), unit.value, decimal(volume.value)) : null;
+    $('urine-24h-value').textContent = mass === null ? '—' : showNumber(mass) + ' mg/24 saat';
+    message.textContent = complete && mass === null ? 'Sıfır veya pozitif konsantrasyon ve pozitif hacim girin.' : '';
+  }
+  concentration.oninput = volume.oninput = update;
+  analyte.onchange = unit.onchange = () => {
+    const hadValue = concentration.value.trim() !== '';
+    concentration.value = '';
+    $('urine-24h-label').textContent = analyte.value === 'protein'
+      ? '24 saatlik total protein atılımı' : '24 saatlik albümin atılımı';
+    update();
+    if (hadValue) message.textContent = 'Konsantrasyonu seçtiğiniz madde ve birimle tekrar girin.';
+  };
 }
 
 function bindNonIndexedEgfr() {

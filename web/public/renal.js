@@ -79,6 +79,14 @@ export function urineAlbuminCreatinineRatio({ albumin, albuminUnit, creatinine, 
   return { ratio, category };
 }
 
+export function urineExcretion24h(concentration, unit, volumeMl) {
+  const toMgPerL = { 'mg/L': 1, 'mg/dL': 10, 'g/L': 1000 };
+  if (!Object.hasOwn(toMgPerL, unit) || !Number.isFinite(concentration) || concentration < 0 ||
+      !Number.isFinite(volumeMl) || volumeMl <= 0) return null;
+  const mass = concentration * toMgPerL[unit] * (volumeMl / 1000);
+  return Number.isFinite(mass) && (mass > 0 || concentration === 0) ? mass : null;
+}
+
 export function serumOsmolality({ sodium, glucose, glucoseUnit, urea, ureaUnit }) {
   if (!Number.isFinite(sodium) || sodium <= 0 || !Number.isFinite(glucose) || glucose <= 0) return null;
   if (glucoseUnit !== 'mg/dL' && glucoseUnit !== 'mmol/L') return null;

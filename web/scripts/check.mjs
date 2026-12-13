@@ -55,7 +55,7 @@ test('anion gap omits potassium and preserves zero and negative results', () => 
   assert.equal(anionGap(140, 0, 24), null);
   assert.equal(anionGap(140, 104, -1), null);
 });
-import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,nonIndexedEgfr,phosphateHandling,serumOsmolality,urineAlbuminCreatinineRatio} from '../public/renal.js';
+import {calciumCreatinineClearanceRatio,estimatedGfr,fractionalExcretionSodium,fractionalExcretionUrea,nonIndexedEgfr,phosphateHandling,serumOsmolality,urineAlbuminCreatinineRatio,urineExcretion24h} from '../public/renal.js';
 
 test('phosphate handling computes FE and TRP with both TmP/GFR branches', () => {
   const low = phosphateHandling(2, 40, 1, 100);
@@ -353,4 +353,14 @@ test('a mismatched guide cannot replace a valid cache or take precedence over th
   assert.equal(await load(),'failed');
   assert.deepEqual(cached('guide.aki'),validEntry);
   assert.deepEqual(selectGuideEntry(topic,cached('guide.aki'),wrong),validEntry);
+});
+
+test('24-hour urinary excretion converts concentration and uses total collected volume', () => {
+  assert.equal(urineExcretion24h(32, 'mg/dL', 1500), 480);
+  assert.equal(urineExcretion24h(320, 'mg/L', 1500), 480);
+  assert.equal(urineExcretion24h(0.32, 'g/L', 1500), 480);
+  assert.equal(urineExcretion24h(0, 'mg/L', 1500), 0);
+  for (const args of [[30, 'mg/g', 1500], [30, 'mg/dL', 0], [-1, 'mg/L', 1500], [30, 'mg/L', NaN]]) {
+    assert.equal(urineExcretion24h(...args), null);
+  }
 });
